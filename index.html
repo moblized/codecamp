@@ -658,6 +658,8 @@ let SNAP = null;
 let freshHook = null;
 let waiting = 0;
 let gateRefresh = null;
+let DL = null;
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(ns => { DL = ns; }, () => {}); } catch (err) {}
 
 /* ================= meters & telemetry ================= */
 const meterColor = (k, v) => k === 'readiness' ? 'var(--ship)' : k === 'clarity' ? (v < 35 ? 'var(--warn)' : 'var(--clar)') : (v > 60 ? 'var(--health)' : v > 30 ? 'var(--warn)' : 'var(--bad)');
@@ -1878,6 +1880,13 @@ function endScreen() {
       const fb = () => { ta.focus(); ta.select(); try { if (document.execCommand('copy')) { okc(); return; } } catch (err) {} toast('Selected. Press Ctrl+C or Cmd+C to copy.'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(okc, fb); else fb();
     } else if (b.matches('[data-dl]')) {
+      if (DL) {
+        DL.save({ filename: 'prompt-to-prod-cheat-sheet.md', data: text }).then(r => { if (r && r.status === 'saved') toast('Cheat sheet saved'); }, err => {
+          const c = err && err.code;
+          toast(c === 'declined' ? 'Download cancelled.' : c === 'rate_limited' ? 'One moment, then try again.' : 'Downloads are unavailable here. Use Copy instead.');
+        });
+        return;
+      }
       try {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
