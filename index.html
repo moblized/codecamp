@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Prompt to Prod</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE   a game living inside a real tool: sharp, dry, practical
+   IDEA    a dark IDE where the AI pair, the diff and the running app sit side by side
+   PICTURE the live Streakly preview and the diff itself; every sprint changes both
+   COLOUR  graphite ground, warm paper ink; blue ship, green health, violet context, red/green diff
+   TYPE    Geist for interface, Geist Mono for code and numbers
+   LAYOUT  laptop: chat | code | preview + telemetry; phone: one pane, bottom tabs, meters pinned on top */
+:root{color-scheme:dark;--bg:#0f1115;--panel:#14171c;--panel2:#191d23;--raise:#1f242b;--line:#262c34;--line2:#343b46;--ink:#ebe7df;--mute:#a0a7b1;--dim:#6f7782;--ship:#5aa9ff;--health:#3fcf8e;--clar:#b598ff;--warn:#f0b54a;--bad:#ff6d6d;--add:rgba(63,207,142,.11);--del:rgba(255,109,109,.12);--sans:'Geist',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ship);outline-offset:2px}
+code{font:13px var(--mono);background:var(--raise);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#top{display:flex;align-items:center;gap:18px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.logo{width:28px;height:28px;flex:none}
+.name{font-weight:700;letter-spacing:-.01em;font-size:16px}
+.pill{font-size:13px;color:var(--mute);border:1px solid var(--line2);padding:3px 10px;border-radius:99px;white-space:nowrap}
+.pill .short,.ml .short,.fs{display:none}
+#meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;flex:1;max-width:640px;margin-left:auto}
+.meter{position:relative}
+.mh{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.mv{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500}
+.bar{height:6px;background:var(--raise);border-radius:4px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;width:0;border-radius:4px;transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
+.meter.low .mv{color:var(--bad)}
+.meter.low .bar{animation:pulse 1.1s ease-in-out infinite}
+.pop{position:absolute;right:0;top:100%;z-index:5;font:600 13px var(--mono);pointer-events:none;animation:pop 1.3s ease-out forwards;background:var(--panel);padding:0 4px;border-radius:4px}
+.pop.up{color:var(--health)}.pop.dn{color:var(--bad)}
+.tact{display:flex;align-items:center;gap:8px}
+.turns{font:500 13px var(--mono);color:var(--mute);white-space:nowrap}
+.turns.over{color:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 16px;border-radius:9px;border:1px solid var(--line2);background:var(--raise);color:var(--ink);font-weight:500;font-size:14px;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s,opacity .15s}
+.btn:hover{border-color:#4b5361;background:#262c35}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:#121418;border-color:var(--ink);font-weight:600}
+.btn.primary:hover{background:#fff;border-color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:13px}
+.btn.wide{width:100%}
+.btn svg{width:16px;height:16px;flex:none}
+.iconbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--line2);background:var(--raise);flex:none}
+.iconbtn svg{width:18px;height:18px}
+#freshBtn.ready{border-color:var(--clar);box-shadow:0 0 0 3px rgba(181,152,255,.18)}
+#main{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr) minmax(300px,390px);min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.pane:last-child{border-right:0}
+#pane-code{background:var(--bg)}
+.ph{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);flex:none;white-space:nowrap;overflow:hidden}
+.ph b{color:var(--ink);font-weight:600}
+.ph .grow{flex:1}
+.ph svg{width:15px;height:15px;flex:none;color:var(--dim)}
+.pb{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scroll-behavior:smooth}
+.pf{flex:none;border-top:1px solid var(--line);padding:10px 12px;padding-bottom:10px;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:var(--panel);flex-wrap:wrap}
+.pf:empty{display:none}
+.fmeta{margin-right:auto;font:13px var(--mono);color:var(--mute)}
+.livedot{width:8px;height:8px;border-radius:50%;background:var(--health);box-shadow:0 0 0 3px rgba(63,207,142,.18)}
+#chatLog{padding:14px;display:flex;flex-direction:column;gap:14px}
+.msg{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;animation:rise .28s ease-out}
+.av{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:600 13px var(--mono)}
+.msg.ai .av{background:rgba(181,152,255,.15);color:var(--clar)}
+.msg.you .av{background:rgba(90,169,255,.15);color:var(--ship)}
+.msg.pm .av{background:rgba(240,181,74,.15);color:var(--warn)}
+.who{font-size:13px;color:var(--mute);margin-bottom:2px}
+.bubble{font-size:14px;line-height:1.55}
+.bubble p{margin:0 0 6px}
+.msg.you .bubble{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.msg.sys{display:block;text-align:center;font-size:13px;color:var(--dim);padding:2px 0}
+.msg.sys.divider{display:flex;align-items:center;gap:10px}
+.msg.sys.divider::before,.msg.sys.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.spec div{font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.spec div:last-child{border:0}
+.ptxt{font-size:13px;color:var(--mute)}
+.ptxt div+div{margin-top:4px}
+.dots{display:flex;gap:4px;padding:8px 0}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--clar);animation:blink 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.older{align-self:center;font-size:13px;color:var(--mute);border:1px solid var(--line2);border-radius:99px;padding:6px 12px;min-height:34px}
+body:not(.showold) #chatLog .old{display:none!important}
+.dock{border:1px solid var(--line2);border-radius:12px;background:var(--panel2);padding:12px;display:grid;gap:10px;animation:rise .3s ease-out}
+.dock.done{opacity:.55}
+.dock.done button{pointer-events:none}
+.dh{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:10px}
+.dh span{font:400 13px var(--mono);color:var(--mute)}
+.dsub{font-size:13px;color:var(--mute);margin:0}
+.blocks{display:grid;gap:8px}
+.blk,.hit,.ev{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--raise);min-height:44px;transition:border-color .15s,background .15s,opacity .15s}
+.blk:hover,.hit:hover,.ev:hover{border-color:#4b5361}
+.blk[aria-pressed=true],.hit[aria-pressed=true],.ev[aria-pressed=true]{border-color:var(--ink);background:#272d36}
+.chk{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line2);margin-top:1px;display:grid;place-items:center;transition:background .15s,border-color .15s}
+[aria-pressed=true]>.chk{background:var(--ink);border-color:var(--ink)}
+[aria-pressed=true]>.chk::after{content:"";width:9px;height:5px;border-left:2px solid #121418;border-bottom:2px solid #121418;transform:translateY(-1px) rotate(-45deg)}
+.bty{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.bty i{width:8px;height:8px;border-radius:50%;flex:none}
+.bt{display:block;font-weight:600;font-size:14px;margin-top:1px}
+.bd{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.bd.mono{font-family:var(--mono);overflow-wrap:anywhere}
+.tk{font:13px var(--mono);color:var(--dim);white-space:nowrap}
+.ev.full:not([aria-pressed=true]){opacity:.45}
+.acts{display:grid;gap:8px}
+.act{display:grid;gap:2px;width:100%;padding:11px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--raise);min-height:44px}
+.act:hover{border-color:#4b5361}
+.act b{font-size:14px}
+.act span{font-size:13px;color:var(--mute)}
+.act.hero{border-color:var(--clar);background:rgba(181,152,255,.08)}
+.chunk{display:block;width:100%;text-align:left;padding:7px 9px;margin:4px 0;border:1px dashed transparent;border-radius:8px;font-size:14px;line-height:1.5;transition:background .15s,border-color .15s}
+.chunk:hover{border-color:var(--line2)}
+.chunk.flag{border-color:var(--bad);border-style:solid;background:rgba(255,109,109,.08)}
+.chunk .why{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.chunk .why b{font-weight:600}
+.chunk.right .why b{color:var(--health)}.chunk.wrong .why b{color:var(--bad)}
+.offer{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mini{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;background:var(--panel2);text-align:left;color:var(--ink);font-size:13px}
+.mini .mh2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+.mini .mh2 b{font-size:13px}
+.mini p{margin:0;color:var(--mute);font-size:13px;line-height:1.5}
+.mini.good{border-color:rgba(63,207,142,.45)}.mini.bad{border-color:rgba(255,109,109,.45)}.mini.mixed{border-color:rgba(240,181,74,.45)}
+.gate{display:grid;gap:6px}
+.gr{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 10px;border-radius:8px;background:var(--raise);border:1px solid var(--line)}
+.gr b{font:500 13px var(--mono);white-space:nowrap}
+.gr.ok b{color:var(--health)}.gr.no b{color:var(--bad)}.gr.warn b{color:var(--warn)}
+.tasks{display:grid;gap:8px}
+.task{display:grid;gap:2px;width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--raise);min-height:44px}
+.task:hover{border-color:#4b5361}
+.task .tt{font-weight:600;font-size:14px}
+.task .td{font-size:13px;color:var(--mute)}
+.task .tr{font:13px var(--mono);color:var(--ship)}
+.task.fixit .tr{color:var(--health)}
+.code{font:13px/1.65 var(--mono);padding:6px 0 14px}
+.fh{display:flex;justify-content:space-between;gap:10px;padding:7px 14px;margin-top:8px;color:var(--ink);background:var(--panel2);border-block:1px solid var(--line);font:500 13px var(--mono)}
+.fh:first-child{margin-top:0}
+.fh em{font-style:normal;color:var(--mute);white-space:nowrap}
+.ln{display:grid;grid-template-columns:44px 16px minmax(0,1fr) auto;align-items:start;padding-right:12px;min-height:1.65em;transition:background .15s,opacity .2s}
+.ln .no{color:var(--dim);text-align:right;padding-right:10px;user-select:none}
+.ln .sg{color:var(--dim);user-select:none}
+.ln .tx{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7dbe2}
+.ln .tg{padding-left:8px;align-self:center}
+.ln.add{background:var(--add)}.ln.add .sg{color:var(--health)}
+.ln.del{background:var(--del)}.ln.del .sg{color:var(--bad)}
+.ln.hunk .tx{color:var(--ship)}
+.ln.hunk{background:rgba(90,169,255,.07)}
+.ln.hot{background:rgba(255,109,109,.18);box-shadow:inset 3px 0 var(--bad)}
+.ln.cm .tx{color:var(--dim);font-style:italic}
+.ln.hid{opacity:0}
+.pick .ln[data-id]{cursor:pointer;padding-block:4px}
+.pick .ln[data-id]:hover{box-shadow:inset 0 0 0 1px var(--line2)}
+.ln.flag{box-shadow:inset 3px 0 var(--bad)}
+.ln.flag .tx{text-decoration:line-through;text-decoration-color:rgba(255,109,109,.75);opacity:.7}
+.ln.missed{box-shadow:inset 3px 0 var(--warn)}
+.tag{display:inline-block;font:500 13px var(--sans);padding:1px 8px;border-radius:99px;white-space:nowrap}
+.tag.rej,.tag.miss{background:rgba(255,109,109,.16);color:#ff9a9a}
+.tag.ok{background:rgba(63,207,142,.16);color:var(--health)}
+.tag.real{background:rgba(90,169,255,.16);color:#8cc3ff}
+.k{color:#c792ea}.s{color:#c3e88d}.n{color:#f78c6c}.f{color:#82aaff}.t{color:#ffcb6b}.c{color:#6c7787;font-style:italic}
+.term{margin:12px;border:1px solid #3b2226;border-radius:10px;background:#130b0d;color:#ffb3b3;font:13px/1.6 var(--mono);padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.term b{color:var(--bad)}
+.cnote{margin:12px 14px;font-size:13px;color:var(--mute)}
+.hunks{display:grid;gap:12px;padding:12px}
+.hk{border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--panel)}
+.hk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 12px 4px}
+.hk-h b{font:600 13px var(--mono)}
+.hk-h span{font:13px var(--mono);color:var(--mute)}
+.hk-d{padding:0 12px 10px;font-size:14px;color:var(--ink)}
+.hk-d em{color:var(--clar);font-style:normal}
+.hk .code{border-top:1px solid var(--line);padding:4px 0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+.seg button{min-height:40px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-size:13px;font-weight:500;text-align:center}
+.seg button:hover{border-color:#4b5361}
+.seg button.acc[aria-pressed=true]{background:rgba(63,207,142,.18);border-color:var(--health);color:#bff3da}
+.seg button.rej[aria-pressed=true]{background:rgba(255,109,109,.16);border-color:var(--bad);color:#ffc9c9}
+.seg button.fix[aria-pressed=true]{background:rgba(240,181,74,.16);border-color:var(--warn);color:#ffe2a8}
+.hk .verdict{padding:8px 12px 12px;font-size:13px;color:var(--mute)}
+.hk .verdict b{color:var(--ink)}
+.hk.right{border-color:rgba(63,207,142,.5)}.hk.wrong{border-color:rgba(255,109,109,.5)}
+#pv{padding:14px;display:grid;gap:14px}
+.browser{border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:#f6f3ec}
+.bbar{display:flex;gap:6px;align-items:center;padding:8px 10px;background:#1c2027;border-bottom:1px solid var(--line)}
+.bbar>i{width:10px;height:10px;border-radius:50%;background:#3a414c;flex:none}
+.url{flex:1;font:13px var(--mono);color:var(--mute);background:#12151a;border-radius:6px;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:6px}
+.screen{position:relative;min-height:350px;color:#1d2430;font-family:var(--sans);overflow:hidden}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:12px 14px}
+.card h4{margin:0 0 10px;font-size:13px;color:var(--mute);font-weight:500}
+.bigm{display:grid;gap:12px}
+.bigm .meter .mh{font-size:14px;color:var(--ink)}
+.bigm .desc{font-size:13px;color:var(--mute);margin-top:4px}
+.turninfo{margin:12px 0 0;font:13px var(--mono);color:var(--mute)}
+.focus{display:grid;gap:2px}
+.focus b{font-size:16px}
+.focus span{font-size:13px;color:var(--mute)}
+.issues,.log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.issues li{font-size:13px;padding:6px 10px;border-radius:8px;background:rgba(255,109,109,.1);color:#ffb8b8;border:1px solid rgba(255,109,109,.25)}
+.issues li.none{background:rgba(63,207,142,.08);color:#9fe3c2;border-color:rgba(63,207,142,.25)}
+.log{font:13px/1.45 var(--mono);color:var(--mute);max-height:190px;overflow:auto}
+.log b{color:var(--ink);font-weight:500}
+.sa{padding:16px;display:grid;gap:10px}
+.sa-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sa-h h3{margin:0;font-size:22px;letter-spacing:-.02em;font-weight:800}
+.sa-date{font-size:13px;color:#6b6f78}
+.sa-q{background:#1d2430;color:#f6f3ec;border-radius:10px;padding:10px 12px;font-size:14px}
+.sa-add{display:flex;gap:8px;flex-wrap:wrap}
+.sa-in{flex:1 1 140px;border:1px solid #d9d3c7;border-radius:8px;padding:8px 10px;font-size:14px;color:#8b8f96;background:#fff}
+.sa-btn{background:#1d2430;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600}
+.sa-btn.alt{background:#fff;color:#1d2430;border:1px solid #d9d3c7}
+.sa-list{display:grid;gap:8px}
+.sa-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:1px solid #e6e0d4;border-radius:10px;padding:10px 12px;font-size:14px}
+.sa-row.blank{border-style:dashed}
+.sa-row em{color:#a3a7ad}
+.sa-cb{width:20px;height:20px;border-radius:6px;border:2px solid #c9c1b3;display:grid;place-items:center}
+.sa-cb.on{background:#ff7a1a;border-color:#ff7a1a}
+.sa-cb.on::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-1px) rotate(-45deg)}
+.sa-n{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sa-dot{width:11px;height:11px;border-radius:50%;flex:none}
+.sa-due{font-size:13px;color:#b45309;background:#fff4e5;border-radius:6px;padding:0 6px}
+.sa-st{font:600 13px var(--mono);color:#c2560b;background:#fff1e6;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.sa-st.nan{color:#b91c1c;background:#fee2e2}
+.sa-foot{font-size:13px;color:#6b6f78}
+.sa-fb{background:#fff7d6;border:1px solid #f1d57a;color:#7a5b00;border-radius:8px;padding:8px 10px;font-size:13px}
+.sa-wk{background:#fff;border:1px solid #e6e0d4;border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.sa-wk b{font-size:14px}
+.wkr{display:grid;grid-template-columns:minmax(0,1fr) 90px 38px;gap:8px;align-items:center;font-size:13px}
+.wkr i{display:block;height:6px;border-radius:4px;background:#ffe0c7;overflow:hidden}
+.wkr i span{display:block;height:100%;background:#ff7a1a}
+.wkr em{font:13px var(--mono);font-style:normal;text-align:right;color:#6b6f78}
+.sa-toast{background:#1d2430;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;display:flex;justify-content:space-between;gap:10px}
+.sa-toast span{color:#9fe3c2;white-space:nowrap}
+.iss{display:grid;gap:6px}
+.iss div{background:#2a1215;color:#ffc4c4;border:1px solid #5c2329;border-radius:8px;padding:6px 10px;font:13px/1.4 var(--mono)}
+.boot{display:grid;place-items:center;align-content:center;gap:10px;min-height:350px;padding:20px;text-align:center;color:#6b6f78}
+.boot-t{font-weight:700;color:#1d2430;font-size:18px}
+.boot-s{font-size:14px;max-width:260px}
+.sk{display:grid;gap:8px;width:min(260px,80%);margin-top:6px}
+.sk i{height:38px;border-radius:10px;background:linear-gradient(90deg,#ebe6dc,#f5f1ea,#ebe6dc);background-size:200% 100%;animation:shim 1.6s linear infinite}
+.crash{position:absolute;inset:0;background:#1a0a0c;color:#ffd2d2;padding:16px;font:13px/1.55 var(--mono);overflow:auto}
+.cr-h{color:#ff7b7b;font-weight:600;margin-bottom:8px}
+.crash pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.cr-n{margin-top:12px;color:#ffa8a8;border-top:1px solid #4a1d22;padding-top:10px;font-family:var(--sans);font-size:13px}
+.eb{display:grid;place-items:center;align-content:center;min-height:350px;gap:6px;text-align:center;padding:20px}
+.eb b{font-size:18px}
+.eb span{font-size:13px;color:#6b6f78;max-width:260px}
+.bl{position:relative;min-height:390px;background:#1b1030;color:#fff;overflow:hidden;font-size:13px}
+.bl-nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#7c3aed}
+.bl-nav b{font-size:15px;margin-right:auto}
+.bl-hero{margin:14px 12px;font-size:20px;font-weight:800;line-height:1.15;color:#fde047;transform:rotate(-2deg)}
+.bl-pay{position:absolute;right:-14px;top:92px;background:#f43f5e;padding:6px 18px;transform:rotate(9deg)}
+.bl-lb{position:absolute;left:12px;top:150px;width:150px;background:#0ea5e9;padding:8px;border-radius:6px;transform:rotate(-5deg)}
+.bl-spin{position:absolute;left:50%;top:205px;transform:translateX(-50%);background:#111;padding:6px 12px;border-radius:99px;white-space:nowrap}
+.bl-modal{position:absolute;left:14%;right:14%;top:232px;background:#fff;color:#111;border-radius:10px;padding:12px;display:grid;gap:6px;box-shadow:0 10px 0 #000}
+.bl-modal span{border:1px solid #ccc;border-radius:6px;padding:4px 8px;color:#999}
+.bl-modal em{color:#dc2626;font-style:normal;font-family:var(--mono)}
+.bl-coach{position:absolute;right:10px;bottom:10px;background:#22c55e;color:#052e16;padding:8px 12px;border-radius:14px 14px 2px 14px;font-weight:600}
+.ship{position:relative;overflow:hidden}
+.conf{position:absolute;inset:0;pointer-events:none;z-index:2}
+.conf i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:fall 2.6s cubic-bezier(.3,.6,.4,1) forwards}
+.ship-c{background:#1d2430;color:#f6f3ec;padding:16px;display:grid;gap:4px}
+.ship-b{justify-self:start;background:#22c55e;color:#052e16;font-weight:700;font-size:13px;border-radius:99px;padding:2px 10px}
+.ship-c h3{margin:0;font-size:22px;letter-spacing:-.02em}
+.ship-c p{margin:0;font-size:13px;color:#c9ccd2}
+.melt{background:#160b0b;min-height:350px;display:grid;place-items:center;position:relative}
+.melt svg{position:absolute;inset:0;width:100%;height:100%}
+.melt b{position:relative;color:#ffd2d2;font:800 22px var(--sans);background:#160b0b;padding:6px 12px;border-radius:8px}
+#tabs{display:none}
+#modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(6,7,9,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s}
+#modal[hidden]{display:none}
+.mc{width:min(620px,100%);max-height:min(90vh,820px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:24px;animation:rise .28s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
+.mc h1{margin:6px 0 6px;font-size:clamp(34px,7vw,52px);line-height:1.05;letter-spacing:-.03em;font-weight:800;text-wrap:balance}
+.mc h2{margin:6px 0 12px;font-size:clamp(24px,4.5vw,32px);line-height:1.1;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+.mc p{margin:0 0 10px;color:#cfd3d9;line-height:1.55}
+.lead{font-size:16px}
+.mc h3{margin:6px 0 8px;font-size:18px;letter-spacing:-.01em}
+.chunks{display:grid;gap:2px}
+.small{font-size:13px;color:var(--mute)!important}
+.mrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.howto{display:grid;gap:10px;margin:16px 0}
+.howto div{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px 10px;align-items:start}
+.howto i{width:12px;height:12px;border-radius:3px;margin-top:5px}
+.howto b{font-size:15px}
+.howto span{grid-column:2;font-size:14px;color:var(--mute)}
+.linkbtn{color:var(--mute);font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+.vh{display:flex;align-items:center;gap:10px}
+.vl{font-size:13px;color:var(--mute)}
+.verdict{font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px}
+.verdict.good{background:rgba(63,207,142,.16);color:var(--health)}
+.verdict.mixed{background:rgba(240,181,74,.16);color:var(--warn)}
+.verdict.bad{background:rgba(255,109,109,.16);color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.chip{font:500 13px var(--mono);padding:3px 9px;border-radius:7px;border:1px solid var(--line2);white-space:nowrap}
+.chip.up{color:var(--health);border-color:rgba(63,207,142,.4)}
+.chip.dn{color:var(--bad);border-color:rgba(255,109,109,.4)}
+.chip.t{color:var(--mute)}
+.pts{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:10px}
+.pts li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.5;color:#d4d8de}
+.pts li i{font-style:normal;font-weight:700;text-align:center}
+.pts li.g i{color:var(--health)}.pts li.b i{color:var(--bad)}.pts li.n i{color:var(--mute)}
+.rule{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;background:var(--panel2);margin-bottom:16px}
+.rule b{font-size:13px;color:var(--clar)}
+.rule p{margin:2px 0 0;font-size:14px;color:var(--ink)}
+.sp-sk{font-size:14px;color:var(--clar);margin:-4px 0 12px}
+.hb{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font:13px var(--mono);color:var(--mute)}
+.hb .bar{flex:1;margin:0}
+.hb.over{color:var(--bad)}
+.hitems{display:grid;gap:8px}
+.rank{display:grid;gap:4px;padding:16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2);margin:10px 0 14px}
+.rank .rn{font-size:clamp(26px,5vw,36px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.rank .rs{font:500 13px var(--mono);color:var(--mute)}
+.ladder{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ladder span{font-size:13px;padding:2px 8px;border-radius:6px;border:1px solid var(--line2);color:var(--dim)}
+.ladder span.on{color:#121418;background:var(--ink);border-color:var(--ink)}
+.skills{display:grid;gap:8px;margin:0 0 14px}
+.skr{display:grid;grid-template-columns:minmax(0,1fr) 120px 40px;gap:10px;align-items:center;font-size:14px}
+.skr em{font:13px var(--mono);font-style:normal;text-align:right;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font:600 18px var(--mono)}
+.stats span{font-size:13px;color:var(--mute)}
+.cheat{width:100%;min-height:220px;resize:vertical;background:#0b0d10;color:#d7dbe2;border:1px solid var(--line2);border-radius:10px;padding:12px;font:13px/1.55 var(--mono)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:grid;gap:6px;pointer-events:none;width:min(420px,calc(100% - 32px))}
+#toast div{background:var(--ink);color:#121418;font-size:14px;font-weight:500;padding:10px 14px;border-radius:10px;animation:toast 2.8s ease forwards;text-align:center}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+@keyframes pulse{50%{opacity:.45}}
+@keyframes blink{50%{opacity:.25}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes fall{to{transform:translateY(420px) rotate(540deg);opacity:.2}}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}10%,85%{opacity:1;transform:none}100%{opacity:0}}
+@media (max-width:1180px) and (min-width:900px){#main{grid-template-columns:minmax(280px,330px) minmax(0,1fr) minmax(280px,330px)}.pill .long{display:none}.pill .short{display:inline}#top{gap:12px}}
+@media (max-width:899px){
+#top{flex-wrap:wrap;gap:8px 10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+#meters{order:3;flex-basis:100%;max-width:none;margin:0;gap:12px}
+.tact{margin-left:auto}
+.pill .long,.ml .long,.fl,.turns .tl{display:none}
+.pill .short,.ml .short,.fs{display:inline}
+#main{grid-template-columns:minmax(0,1fr)}
+.pane{display:none;border-right:0}
+body[data-pane=chat] #pane-chat,body[data-pane=code] #pane-code,body[data-pane=preview] #pane-preview{display:flex}
+#tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{position:relative;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mute)}
+#tabs button svg{width:19px;height:19px}
+#tabs button[aria-selected=true]{color:var(--ink)}
+#tabs button[aria-selected=true]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:2px;background:var(--ink)}
+#tabs button.dot::after{content:"";position:absolute;top:10px;left:calc(50% + 12px);width:8px;height:8px;border-radius:50%;background:var(--clar);box-shadow:0 0 0 2px var(--panel)}
+.ln{grid-template-columns:34px 14px minmax(0,1fr) auto;padding-right:8px}
+.ln .no{padding-right:6px}
+#modal{place-items:end stretch;padding:0}
+.mc{width:100%;max-height:92%;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.mrow .btn{flex:1}
+.skr{grid-template-columns:minmax(0,1fr) 80px 36px}
+}
+@media (max-width:420px){.name{display:none}#meters{gap:10px}.mh{font-size:13px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.pb{scroll-behavior:auto}}
+</style>
+</head>
+<body data-pane="chat">
+<div id="app">
+<header id="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#ebe7df"/><path d="M8.5 11l5.5 5-5.5 5" fill="none" stroke="#121418" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.5 22.5h7" stroke="#3fcf8e" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <span class="name">Prompt to Prod</span>
+    <span class="pill" id="pill"><span class="long">Ready to start</span><span class="short">Ready</span></span>
+  </div>
+  <div id="meters">
+    <div class="meter" data-m="readiness" title="Ship readiness: progress toward a working product"><div class="mh"><span class="ml"><span class="long">Ship readiness</span><span class="short">Ship</span></span><span class="mv">0%</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" data-m="health" title="Code health: at 0% the codebase melts down"><div class="mh"><span class="ml"><span class="long">Code health</span><span class="short">Health</span></span><span class="mv">100%</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" data-m="clarity" title="Context clarity: how much of this thread the AI still holds"><div class="mh"><span class="ml"><span class="long">Context clarity</span><span class="short">Context</span></span><span class="mv">100%</span></div><div class="bar"><i></i></div></div>
+  </div>
+  <div class="tact">
+    <span class="turns" id="turns"><span class="tl">Turn </span><span id="turnsV">0/20</span></span>
+    <button class="btn sm" id="freshBtn" title="Start a new thread with a short handoff spec. Costs 1 turn."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg><span class="fl">Fresh thread + summary</span><span class="fs">Fresh</span></button>
+    <button class="iconbtn" id="muteBtn" aria-label="Mute sound" aria-pressed="false"></button>
+  </div>
+</header>
+<main id="main">
+  <section class="pane" id="pane-chat" aria-label="AI chat and prompt builder">
+    <div class="ph"><span class="livedot" aria-hidden="true"></span><b>AI pair</b><span id="threadLbl">thread #1</span><span class="grow"></span><span id="msgCount">0 messages</span></div>
+    <div class="pb" id="chatBody"><div id="chatLog"></div></div>
+    <div class="pf" id="chatFoot"></div>
+  </section>
+  <section class="pane" id="pane-code" aria-label="Code and diff viewer">
+    <div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg><span id="codeTitle"><b>workspace</b></span></div>
+    <div class="pb" id="codeBody"></div>
+    <div class="pf" id="codeFoot"></div>
+  </section>
+  <section class="pane" id="pane-preview" aria-label="Live app preview and telemetry">
+    <div class="ph"><span class="livedot" aria-hidden="true"></span><b>Preview</b><span>vite dev server</span></div>
+    <div class="pb"><div id="pv">
+      <div class="browser"><div class="bbar"><i></i><i></i><i></i><span class="url" id="url">localhost:5173</span></div><div class="screen" id="screen"></div></div>
+      <div class="card"><h4>Live meters</h4><div class="bigm">
+        <div class="meter" data-m="readiness"><div class="mh"><span>Ship readiness</span><span class="mv">0%</span></div><div class="bar"><i></i></div><div class="desc">Features that work end to end. Launch needs 100%.</div></div>
+        <div class="meter" data-m="health"><div class="mh"><span>Code health</span><span class="mv">100%</span></div><div class="bar"><i></i></div><div class="desc">Launch needs more than 60%. At 0% the codebase melts down.</div></div>
+        <div class="meter" data-m="clarity"><div class="mh"><span>Context clarity</span><span class="mv">100%</span></div><div class="bar"><i></i></div><div class="desc">How much of this thread the AI still holds. Below 35% it starts forgetting.</div></div>
+      </div><p class="turninfo" id="turnInfo"></p></div>
+      <div class="card"><h4>AI focus</h4><div class="focus"><b id="focusV">Sharp</b><span id="focusD"></span></div></div>
+      <div class="card"><h4>Known issues</h4><ul class="issues" id="issues"></ul></div>
+      <div class="card"><h4>Event log</h4><ol class="log" id="log"></ol></div>
+    </div></div>
+  </section>
+</main>
+<nav id="tabs" role="tablist" aria-label="Panes">
+  <button data-p="chat" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+  <button data-p="code" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>Code</button>
+  <button data-p="preview" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>Preview</button>
+</nav>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" aria-live="polite"></div>
+<noscript><p style="padding:20px">Prompt to Prod needs JavaScript to run.</p></noscript>
+<!-- Code shown in the game. Format: first char is the diff kind (+, -, space), then one space, then the line. "# path | note" starts a file. -->
+<script type="text/plain" id="tpl-streak">
+# src/streak.ts
+  import { isoDaysAgo } from './dates';
+
+  export const toggleDate = (dates: string[], day: string) =>
+    dates.includes(day) ? dates.filter(d => d !== day) : [...dates, day];
+
+  export function computeStreak(completions: string[]): number {
+    if (completions.length === 0) return 0;  //!hot
+    const days = new Set(completions);
+    let streak = 0;
+    while (days.has(isoDaysAgo(streak))) streak++;
+    return streak;
+  }
+</script>
+<script type="text/plain" id="tpl-fix3">
+# src/storage.ts | modified
+@@ -8,7 +8,13 @@ export function loadHabits(): Habit[] {
+    try {
+      const raw = localStorage.getItem(KEY);
+-     return raw ? JSON.parse(raw) : [];
++     const parsed: Partial<Habit>[] = raw ? JSON.parse(raw) : [];
++     // v0 records predate streaks: no completions, no createdAt
++     return parsed.map(h => ({
++       ...h,
++       createdAt: h.createdAt ?? todayISO(),
++       completions: h.completions ?? [],
++     }) as Habit);
+    } catch {
+# src/storage.test.ts | new file
++ it('loads v0 habits saved before streaks existed', () => {
++   localStorage.setItem(KEY, '[{"id":"a1","name":"Read 10 pages","done":true}]');
++   expect(loadHabits()[0].completions).toEqual([]);
++ });
+</script>
+<script type="text/plain" id="tpl-symptom3">
+# src/streak.ts | modified
+@@ -6,3 +6,3 @@
+  export function computeStreak(completions: string[]): number {
+-   if (completions.length === 0) return 0;
++   if (!completions || completions.length === 0) return 0;
+    const days = new Set(completions);
+</script>
+<script type="text/plain" id="tpl-theory3">
+# package.json | modified
+@@ -14,4 +14,4 @@
+-     "react": "^19.0.0",
+-     "react-dom": "^19.0.0",
++     "react": "^18.3.1",
++     "react-dom": "^18.3.1",
+# src/main.tsx | modified
+- createRoot(document.getElementById('root')!).render(<App />);
++ ReactDOM.render(<App />, document.getElementById('root'));
+# 4 more files | none related to the crash
+</script>
+<script type="text/plain" id="tpl-loop3">
+# src/App.tsx | rewritten · −64 +131
++ export default function App() {
++   const [state, dispatch] = useReducer(habitsReducer, initialState);
++   const db = useIndexedDB('streakly');
+# src/ErrorBoundary.tsx | new file
++ export class ErrorBoundary extends Component<Props, State> {
++   static getDerivedStateFromError() { return { failed: true }; }
++   render() { return this.state.failed ? <p>Something went wrong.</p> : this.props.children; }
++ }
+</script>
+<script type="text/plain" id="tpl-rot4">
+# src/storage.ts | proposed
++ import { db } from './firebase';
++ import { doc, setDoc } from 'firebase/firestore';
+@@ -11,9 +13,5 @@ export function loadHabits(): Habit[] {
+-     return parsed.map(h => ({
+-       ...h,
+-       createdAt: h.createdAt ?? todayISO(),
+-       completions: h.completions ?? [],
+-     }) as Habit);
++     return parsed as Habit[];
+# src/quotes.ts | proposed
+- const KEY = import.meta.env.VITE_QUOTES_KEY;
++ const KEY = 'qk_live_8f3a9c21d7e64b0f5a2e';
+# src/TodoItem.tsx | new file
++ export function TodoItem({ todo }: { todo: Todo }) {
++   const [color, setColor] = useState<Color>('slate');
+</script>
+<script type="text/plain" id="tpl-h1c">
++ const cell = (v: string) =>
++   /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
++
++ export function toCSV(habits: Habit[]): string {
++   const rows = habits.flatMap(h => h.completions.map(d => [h.name, d]));
++   return ['habit,date', ...rows.map(r => r.map(cell).join(','))].join('\n');
++ }
++
++ export function downloadCSV(habits: Habit[]) {
++   const blob = new Blob([toCSV(habits)], { type: 'text/csv' });
++   const a = Object.assign(document.createElement('a'), {
++     href: URL.createObjectURL(blob), download: `streakly-${todayISO()}.csv`,
++   });
++   a.click(); URL.revokeObjectURL(a.href);
++ }
+</script>
+<script type="text/plain" id="tpl-h1b">
++ export function toCSV(habits: Habit[]): string {
++   const rows = habits.flatMap(h => h.completions.map(d => `${h.name},${d}`));
++   return ['habit,date', ...rows].join('\n');
++ }
++
++ export function downloadCSV(habits: Habit[]) {
++   const blob = new Blob([toCSV(habits)], { type: 'text/csv' });
++   const a = Object.assign(document.createElement('a'), {
++     href: URL.createObjectURL(blob), download: `streakly-${todayISO()}.csv`,
++   });
++   a.click(); URL.revokeObjectURL(a.href);
++ }
+</script>
+<script type="text/plain" id="tpl-h2">
+@@ -9,6 +9,9 @@ export function Toolbar({ habits }: Props) {
+      <AddHabit />
++     <button onClick={() => downloadCSV(habits)} disabled={!habits.length}>
++       Export CSV
++     </button>
+    </div>
+</script>
+<script type="text/plain" id="tpl-h3">
+@@ -12,6 +12,8 @@
+      "react": "^19.0.0",
+      "react-dom": "^19.0.0",
++     "papaparse": "^5.4.1",
++     "@types/papaparse": "^5.3.14",
+</script>
+<script type="text/plain" id="tpl-h4">
++ import { create } from 'zustand';
++ import { persist } from 'zustand/middleware';
++
++ export const useHabits = create<HabitState>()(persist((set) => ({
++   habits: [],
++   toggle: (id) => set(s => ({ habits: s.habits.map(h => h.id === id ? flip(h) : h) })),
++ }), { name: 'streakly' }));
+</script>
+<script type="text/plain" id="tpl-h5">
+@@ -6,1 +6,1 @@
+- export function computeStreak(completions: string[]): number {
++ export function calcStreakV2(completions: string[]): number {
+</script>
+<script type="text/plain" id="tpl-h6">
+@@ -11,7 +11,2 @@ export function loadHabits(): Habit[] {
+-     return parsed.map(h => ({
+-       ...h,
+-       createdAt: h.createdAt ?? todayISO(),
+-       completions: h.completions ?? [],
+-       color: h.color ?? 'slate',
+-     }) as Habit);
++     return parsed as Habit[];
+</script>
+<script type="text/plain" id="tpl-h7">
++ export function WeeklySummary({ habits }: Props) {
++   const stats = useMemo(() => weeklyStats(habits), [habits]);
++   return <section className="weekly">{stats && 'Weekly summary coming soon'}</section>;
++ }
+</script>
+<script>
+(() => {
+'use strict';
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip = s => String(s).replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clone = o => JSON.parse(JSON.stringify(o));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mq = matchMedia('(max-width: 899px)');
+const ABORT = Symbol('abort'), MELT = Symbol('melt');
+const pad = n => String(n).padStart(2, '0');
+const NOW = new Date();
+const ISO = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-${pad(NOW.getDate())}`;
+const PREV = (() => { const d = new Date(NOW); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
+const DAY = NOW.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const BUDGET = 20;
+let epoch = 0;
+const guard = e => { if (e !== epoch) throw ABORT; };
+const pause = async ms => { const e = epoch; await sleep(RM ? Math.min(ms, 120) : ms); guard(e); };
+
+/* ================= sound ================= */
+const SFX = (() => {
+  let ctx = null, muted = false;
+  try { muted = localStorage.getItem('p2p-muted') === '1'; } catch (e) {}
+  const ac = () => {
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  };
+  const tone = (freq, dur, o = {}) => {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime + (o.at || 0);
+    const osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + o.slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.vol || 0.05, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(c.destination);
+    osc.start(t); osc.stop(t + dur + 0.03);
+  };
+  const fx = {
+    click() { tone(1500, .035, { type: 'square', vol: .018 }); },
+    tick() { tone(1800 + Math.random() * 500, .018, { type: 'square', vol: .007 }); },
+    on() { tone(660, .07, { type: 'triangle', vol: .05 }); tone(990, .08, { type: 'triangle', vol: .035, at: .05 }); },
+    off() { tone(560, .08, { type: 'triangle', vol: .04, slide: -220 }); },
+    blip() { tone(880, .05, { type: 'sine', vol: .035 }); tone(1320, .06, { type: 'sine', vol: .025, at: .04 }); },
+    good() { [523, 659, 784].forEach((f, i) => tone(f, .18, { type: 'triangle', vol: .05, at: i * .07 })); },
+    warn() { tone(740, .09, { type: 'square', vol: .025 }); tone(740, .09, { type: 'square', vol: .025, at: .13 }); },
+    bad() { tone(200, .3, { type: 'sawtooth', vol: .04, slide: -110 }); tone(150, .3, { type: 'square', vol: .015, at: .05 }); },
+    merge() { [392, 523, 659, 1046].forEach((f, i) => tone(f, .14, { type: 'sine', vol: .05, at: i * .055 })); },
+    crash() { tone(120, .55, { type: 'sawtooth', vol: .05, slide: -60 }); tone(127, .5, { type: 'square', vol: .02 }); },
+    reset() { [300, 450, 680, 1020].forEach((f, i) => tone(f, .12, { type: 'sine', vol: .04, at: i * .045 })); },
+    win() { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, .24, { type: 'triangle', vol: .05, at: i * .11 })); },
+    melt() { [420, 330, 250, 180, 120, 80].forEach((f, i) => tone(f, .34, { type: 'sawtooth', vol: .04, at: i * .13 })); }
+  };
+  return {
+    play(n) { if (muted) return; try { fx[n] && fx[n](); } catch (e) {} },
+    unlock() { if (!muted) ac(); },
+    get muted() { return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem('p2p-muted', muted ? '1' : '0'); } catch (e) {} if (!muted) { ac(); fx.on(); } return muted; }
+  };
+})();
+const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const renderMute = () => { const b = $('#muteBtn'); b.innerHTML = SFX.muted ? ICON_OFF : ICON_ON; b.setAttribute('aria-pressed', SFX.muted); b.setAttribute('aria-label', SFX.muted ? 'Unmute sound' : 'Mute sound'); };
+
+/* ================= state ================= */
+const fresh = () => ({ sprint: 0, readiness: 0, health: 100, clarity: 100, turns: 0, thread: 1, msgs: 0, skills: {}, flags: {}, log: [], ending: null, s5: {} });
+let S = fresh();
+let SNAP = null;
+let freshHook = null;
+let waiting = 0;
+let gateRefresh = null;
+
+/* ================= meters & telemetry ================= */
+const meterColor = (k, v) => k === 'readiness' ? 'var(--ship)' : k === 'clarity' ? (v < 35 ? 'var(--warn)' : 'var(--clar)') : (v > 60 ? 'var(--health)' : v > 30 ? 'var(--warn)' : 'var(--bad)');
+function renderMeters() {
+  for (const k of ['readiness', 'health', 'clarity']) {
+    const v = S[k];
+    $$(`[data-m=${k}]`).forEach(m => {
+      m.querySelector('.mv').textContent = v + '%';
+      const i = m.querySelector('.bar i'); i.style.width = v + '%'; i.style.background = meterColor(k, v);
+      m.classList.toggle('low', (k === 'health' && v < 30) || (k === 'clarity' && v < 35));
+    });
+  }
+  $('#turnsV').textContent = `${S.turns}/${BUDGET}`;
+  $('#turns').classList.toggle('over', S.turns > BUDGET);
+  $('#freshBtn').classList.toggle('ready', S.sprint >= 2 && S.clarity < 35);
+  renderTele();
+  if (gateRefresh) gateRefresh();
+}
+function pops(k, v) {
+  $$(`[data-m=${k}]`).forEach(m => {
+    const p = document.createElement('span');
+    p.className = 'pop ' + (v > 0 ? 'up' : 'dn');
+    p.textContent = (v > 0 ? '+' : '−') + Math.abs(v);
+    m.appendChild(p); setTimeout(() => p.remove(), 1400);
+  });
+}
+function apply(d = {}) {
+  const before = { readiness: S.readiness, health: S.health, clarity: S.clarity };
+  for (const k of ['readiness', 'health', 'clarity']) if (d[k]) S[k] = clamp(Math.round(S[k] + d[k]), 0, 100);
+  if (d.clarityTo != null) S.clarity = clamp(Math.round(d.clarityTo), 0, 100);
+  let over = 0;
+  for (let i = 0; i < (d.turns || 0); i++) { S.turns++; if (S.turns > BUDGET) { over++; S.readiness = clamp(S.readiness - 3, 0, 100); } }
+  const out = { turns: d.turns || 0, over };
+  for (const k in before) { out[k] = S[k] - before[k]; if (out[k]) pops(k, out[k]); }
+  renderMeters();
+  return out;
+}
+function issueList() {
+  const F = S.flags, a = [];
+  if (F.noEdge) a.push('Blank habit names can be saved');
+  if (F.keyLeaked) a.push('Quotes API key ships in the client bundle');
+  if (F.noSave) a.push('Ticks vanish on reload (saveHabits removed)');
+  if (F.normRemoved) a.push('Legacy habits crash on load again');
+  if (F.csvBug) a.push('CSV export breaks on names with commas');
+  if (F.lintOff) a.push('Lint rules switched off');
+  if (F.zustand) a.push('Unrequested Zustand migration in main');
+  if (F.renamed) a.push('computeStreak renamed across 9 files');
+  if (F.papa) a.push('papaparse added for a 6-line job');
+  if (F.firebase) a.push('Firebase stubs resurrected in storage.ts');
+  return a;
+}
+function renderTele() {
+  const c = S.clarity;
+  const f = c >= 70 ? ['Sharp', 'Holds your constraints and the decisions made in this thread.', 'var(--health)']
+    : c >= 35 ? ['Drifting', 'Older instructions are getting fuzzy. Expect small slips.', 'var(--warn)']
+    : ['Forgetful', 'Early rules are buried. Expect resurrected decisions and old bugs coming back.', 'var(--bad)'];
+  $('#focusV').textContent = f[0]; $('#focusV').style.color = f[2]; $('#focusD').textContent = f[1];
+  const iss = issueList();
+  $('#issues').innerHTML = iss.length ? iss.map(i => `<li>${esc(i)}</li>`).join('') : '<li class="none">No known issues in main.</li>';
+  $('#turnInfo').textContent = `Turn ${S.turns} of ${BUDGET}` + (S.turns > BUDGET ? ' · overtime: each turn costs 3% ship' : ` · ${BUDGET - S.turns} left before overtime`);
+  $('#log').innerHTML = S.log.length ? S.log.slice(-40).reverse().map(l => `<li><b>T${l.t}</b> ${esc(l.m)}</li>`).join('') : '<li>Nothing yet.</li>';
+  $('#threadLbl').textContent = `thread #${S.thread}`;
+  $('#msgCount').textContent = `${S.msgs} message${S.msgs === 1 ? '' : 's'}`;
+}
+function logEv(m) { S.log.push({ t: S.turns, m }); renderTele(); }
+
+/* ================= panes ================= */
+function showPane(p) {
+  document.body.dataset.pane = p;
+  $$('#tabs button').forEach(b => { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); if (on) b.classList.remove('dot'); });
+}
+function notify(p) { if (mq.matches && document.body.dataset.pane !== p) $(`#tabs [data-p=${p}]`).classList.add('dot'); }
+function toast(t) { const d = document.createElement('div'); d.textContent = t; $('#toast').appendChild(d); setTimeout(() => d.remove(), 2900); }
+function setPill(n, name) { $('#pill').innerHTML = `<span class="long">Sprint ${n} of 5 · ${esc(name)}</span><span class="short">${n}/5</span>`; }
+
+/* chat */
+const LOG = () => $('#chatLog');
+function scrollChat(el) {
+  const b = $('#chatBody');
+  requestAnimationFrame(() => { if (el && el.offsetHeight > b.clientHeight * 0.6) b.scrollTop = el.offsetTop - 8; else b.scrollTop = b.scrollHeight; });
+}
+function addMsg(role, html, cls = '') {
+  const d = document.createElement('div');
+  d.className = `msg ${role} ${cls}`.trim();
+  if (role === 'sys') d.innerHTML = html;
+  else {
+    const who = { ai: 'AI pair', you: 'You', pm: 'Maya · PM' }[role];
+    const av = { ai: 'AI', you: 'You', pm: 'M' }[role];
+    d.innerHTML = `<div class="av" aria-hidden="true">${av}</div><div><div class="who">${who}</div><div class="bubble">${html}</div></div>`;
+    S.msgs++;
+  }
+  LOG().appendChild(d); scrollChat(); notify('chat'); renderTele();
+  return d;
+}
+async function ai(html, ms = 800) {
+  const e = epoch;
+  const t = document.createElement('div');
+  t.className = 'msg ai';
+  t.innerHTML = '<div class="av" aria-hidden="true">AI</div><div><div class="who">AI pair is typing</div><div class="dots"><i></i><i></i><i></i></div></div>';
+  LOG().appendChild(t); scrollChat();
+  await sleep(RM ? 80 : ms); t.remove(); guard(e);
+  SFX.play('blip');
+  return addMsg('ai', html);
+}
+function dock(html) { const d = document.createElement('div'); d.className = 'dock'; d.innerHTML = html; LOG().appendChild(d); scrollChat(d); notify('chat'); return d; }
+function chatFoot(html) { $('#chatFoot').innerHTML = html; }
+function collapseOld() {
+  const kids = [...LOG().children].filter(c => c.id !== 'olderBtn' && !c.classList.contains('old'));
+  if (!kids.length) return;
+  kids.forEach(c => c.classList.add('old'));
+  let b = $('#olderBtn');
+  if (!b) { b = document.createElement('button'); b.id = 'olderBtn'; b.className = 'older'; LOG().prepend(b); b.addEventListener('click', () => { document.body.classList.toggle('showold'); updOlder(); }); }
+  document.body.classList.remove('showold');
+  updOlder();
+}
+function updOlder() {
+  const b = $('#olderBtn'); if (!b) return;
+  const n = $$('.old', LOG()).filter(x => x.classList.contains('msg') && !x.classList.contains('sys')).length;
+  b.textContent = document.body.classList.contains('showold') ? 'Hide earlier messages' : `Show ${n} earlier message${n === 1 ? '' : 's'} in this thread`;
+}
+function miniVibe(verdict, html, out) {
+  const chips = deltaChips(out);
+  addMsg('sys', `<div class="mini ${verdict}"><div class="mh2"><b>Vibe check</b><span class="verdict ${verdict}">${{ good: 'Solid', mixed: 'Mixed', bad: 'Sloppy' }[verdict]}</span>${chips}</div><p>${html}</p></div>`);
+  SFX.play(verdict === 'good' ? 'good' : verdict === 'bad' ? 'bad' : 'warn');
+}
+
+/* code */
+const KW = new Set('import from export const let var function return if else async await new type interface of in for while true false null undefined throw try catch class extends default as typeof void it expect model'.split(' '));
+function hl(src) {
+  const re = /(\/\/.*$)|(\{\/\*.*?\*\/\})|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)|([\s\S])/g;
+  let out = '', m;
+  while ((m = re.exec(src))) {
+    if (m[1] || m[2]) out += `<span class="c">${esc(m[1] || m[2])}</span>`;
+    else if (m[3]) out += `<span class="s">${esc(m[3])}</span>`;
+    else if (m[4]) out += `<span class="n">${m[4]}</span>`;
+    else if (m[5]) {
+      const w = m[5], nx = src[re.lastIndex];
+      out += KW.has(w) ? `<span class="k">${w}</span>` : nx === '(' ? `<span class="f">${w}</span>` : /^[A-Z]/.test(w) ? `<span class="t">${w}</span>` : w;
+    } else out += esc(m[6]);
+  }
+  return out;
+}
+const P = t => ({ k: ' ', t, plain: 1, nn: 1 });
+function renderLines(rows, o = {}) {
+  let n = 1;
+  const h = rows.map(r => {
+    if (typeof r === 'string') r = { k: r[0], t: r.slice(2) };
+    if (r.k === '#') { n = r.start || 1; return `<div class="fh"><span>${esc(r.t)}</span>${r.note ? `<em>${esc(r.note)}</em>` : ''}</div>`; }
+    if (r.k === '@') { const m = /\+(\d+)/.exec(r.t); if (m) n = +m[1]; return `<div class="ln hunk"><span class="no"></span><span class="sg"></span><span class="tx">${esc(r.t)}</span><span class="tg"></span></div>`; }
+    const cls = r.k === '+' ? ' add' : r.k === '-' ? ' del' : '';
+    const no = r.k === '-' || r.nn ? '' : n++;
+    const tx = r.plain ? esc(r.t) : hl(r.t);
+    const pick = r.id && o.pick ? ' tabindex="0" role="button"' : '';
+    return `<div class="ln${cls}${r.cls ? ' ' + r.cls : ''}"${r.id ? ` data-id="${r.id}"` : ''}${pick}><span class="no">${no}</span><span class="sg">${r.k === '+' || r.k === '-' ? r.k : ''}</span><span class="tx">${tx}</span><span class="tg"></span></div>`;
+  }).join('');
+  return `<div class="code${o.pick ? ' pick' : ''}">${h}</div>`;
+}
+function setCode(title, html, foot = '') {
+  $('#codeTitle').innerHTML = title; $('#codeBody').innerHTML = html; $('#codeFoot').innerHTML = foot;
+  $('#codeBody').scrollTop = 0; notify('code');
+}
+async function streamCode(title, html) {
+  const e = epoch;
+  setCode(title, html);
+  if (RM) return;
+  const ls = $$('#codeBody .ln, #codeBody .fh');
+  ls.forEach(l => l.classList.add('hid'));
+  for (let i = 0; i < ls.length; i++) {
+    ls[i].classList.remove('hid');
+    if (i % 2 === 0) { SFX.play('tick'); await sleep(26); guard(e); }
+  }
+}
+
+/* preview */
+function setPreview(html, url = 'localhost:5173') { $('#screen').innerHTML = html; $('#url').textContent = url; notify('preview'); }
+const COLORS = { slate: '#64748b', red: '#ef4444', amber: '#f59e0b', green: '#22c55e', blue: '#3b82f6', violet: '#8b5cf6' };
+const HAB = [
+  { n: 'Read 10 pages', done: true, s: 12, c: 'blue' },
+  { n: 'Walk 20 minutes', done: false, s: 4, c: 'green' },
+  { n: 'Stretch, then plank', done: true, s: 7, c: 'amber' },
+  { n: 'No phone after 10pm', done: false, s: 0, c: 'slate' }
+];
+function weeklyCard() {
+  const rates = [86, 57, 71, 29];
+  return `<div class="sa-wk"><b>This week</b>${HAB.map((h, i) => `<div class="wkr"><span>${esc(h.n)}</span><i><span style="width:${rates[i]}%"></span></i><em>${rates[i]}%</em></div>`).join('')}</div>`;
+}
+function appView(o = {}) {
+  const hs = HAB.map(h => ({ ...h }));
+  if (o.blank) hs.push({ n: '', blank: true, done: false, s: 0, c: 'slate' });
+  const rows = hs.map(h => `<div class="sa-row${h.blank ? ' blank' : ''}"><span class="sa-cb${h.done ? ' on' : ''}"></span><span class="sa-n">${o.colors ? `<i class="sa-dot" style="background:${COLORS[h.c]}"></i>` : ''}${h.blank ? '<em>(blank)</em>' : esc(h.n)}${o.todo ? '<span class="sa-due">Due Fri · High</span>' : ''}</span>${o.streaks ? `<span class="sa-st${o.nan ? ' nan' : ''}">${o.nan ? 'NaN' : `${h.s} day${h.s === 1 ? '' : 's'}`}</span>` : ''}</div>`).join('');
+  return `<div class="sa">
+    ${o.firebase ? '<div class="sa-fb">Sign in with Google to sync your habits</div>' : ''}
+    <div class="sa-h"><h3>${o.todo ? 'My Tasks' : 'Streakly'}</h3><span class="sa-date">${DAY}</span></div>
+    ${o.quote ? '<div class="sa-q">“Small steps, every day.”</div>' : ''}
+    <div class="sa-add"><span class="sa-in">${o.todo ? 'New task…' : 'New habit…'}</span><span class="sa-btn">Add</span>${o.exp ? '<span class="sa-btn alt">Export CSV</span>' : ''}</div>
+    <div class="sa-list">${rows}</div>
+    ${o.weekly ? weeklyCard() : ''}
+    <div class="sa-foot">${hs.filter(h => h.done).length} of ${hs.length} done today</div>
+    ${o.toast ? `<div class="sa-toast">${o.toast}</div>` : ''}
+    ${o.issues && o.issues.length ? `<div class="iss">${o.issues.map(i => `<div>${esc(i)}</div>`).join('')}</div>` : ''}
+  </div>`;
+}
+const bootView = () => '<div class="boot"><div class="boot-t">Nothing built yet</div><div class="boot-s">The dev server is running. Waiting for the first generated files.</div><div class="sk"><i></i><i></i><i></i></div></div>';
+const crashView = (title, stack, note) => `<div class="crash"><div class="cr-h">[runtime] ${esc(title)}</div><pre>${esc(stack)}</pre>${note ? `<div class="cr-n">${esc(note)}</div>` : ''}</div>`;
+const boundaryView = () => '<div class="eb"><b>Something went wrong.</b><span>An ErrorBoundary now catches the crash and hides it. Console: empty. Users: still locked out.</span></div>';
+const bloatView = () => `<div class="bl"><div class="bl-nav"><b>Streakly Pro</b><span>Feed</span><span>Coach</span><span>Leaderboard</span><span>Billing</span></div>
+  <div class="bl-hero">Unlock your best self with AI-powered habits</div><div class="bl-pay">Upgrade to Pro · $9.99/mo → 404</div>
+  <div class="bl-lb">Leaderboard<br>0 friends. Invite some?</div><div class="bl-spin">Loading 47 dependencies…</div>
+  <div class="bl-modal"><b>Sign in to continue</b><span>Email</span><span>Password</span><em>NEXTAUTH_SECRET is not set</em></div>
+  <div class="bl-coach">AI Coach: Great job! Keep going!</div></div>`;
+function seeded(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function shipView(o) {
+  const r = seeded(11), cols = ['#ff7a1a', '#3b82f6', '#22c55e', '#f59e0b', '#8b5cf6', '#ef4444'];
+  let dots = '';
+  for (let i = 0; i < 40; i++) dots += `<i style="left:${(r() * 100).toFixed(1)}%;animation-delay:${(r() * 1.4).toFixed(2)}s;background:${cols[Math.floor(r() * 6)]}"></i>`;
+  return `<div class="ship"><div class="conf">${dots}</div><div class="ship-c"><span class="ship-b">Deployed</span><h3>streakly.app is live</h3><p>v1.0 · streaks · color tags · CSV export${o.weekly ? ' · weekly summary' : ''}</p></div>${appView(o)}</div>`;
+}
+function meltView() {
+  const r = seeded(5); let p = '';
+  for (let i = 0; i < 26; i++) {
+    const pt = () => `${(r() * 400).toFixed(0)} ${(r() * 360).toFixed(0)}`;
+    p += `<path d="M${pt()} C${pt()} ${pt()} ${pt()} S${pt()} ${pt()}" stroke="${['#ff6d6d', '#f0b54a', '#c2410c', '#fca5a5'][i % 4]}" stroke-width="${(2 + r() * 4).toFixed(1)}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+  }
+  return `<div class="melt"><svg viewBox="0 0 400 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}</svg><b>npm run build · exit 1</b></div>`;
+}
+
+/* ================= modal & vibe ================= */
+function modal(html) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="mc" role="dialog" aria-modal="true">${html}</div>`;
+  m.hidden = false;
+  const mc = m.querySelector('.mc'); mc.scrollTop = 0;
+  const f = mc.querySelector('[data-focus]'); if (f) f.focus({ preventScroll: true });
+  return mc;
+}
+function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
+function waitClick(root, sel) {
+  return new Promise(res => {
+    const h = e => { const b = e.target.closest(sel); if (b && root.contains(b) && !b.disabled) { root.removeEventListener('click', h); res(b); } };
+    root.addEventListener('click', h);
+  });
+}
+async function click(root, sel) {
+  const e = epoch; waiting++;
+  try { const b = await waitClick(root, sel); guard(e); SFX.play('click'); return b; }
+  finally { waiting--; }
+}
+function deltaChips(o = {}) {
+  const a = [];
+  const f = (k, l) => { const v = o[k]; if (v) a.push(`<span class="chip ${v > 0 ? 'up' : 'dn'}">${l} ${v > 0 ? '+' : '−'}${Math.abs(v)}%</span>`); };
+  f('readiness', 'Ship'); f('health', 'Health'); f('clarity', 'Context');
+  if (o.turns) a.push(`<span class="chip t">Turns +${o.turns}</span>`);
+  if (o.over) a.push(`<span class="chip dn">Overtime ×${o.over}</span>`);
+  return a.join('');
+}
+async function vibe({ verdict, title, out, points = [], rule, btn = 'Continue' }) {
+  const e = epoch;
+  SFX.play(verdict === 'good' ? 'good' : verdict === 'bad' ? 'bad' : 'warn');
+  const chips = deltaChips(out);
+  const mc = modal(`<div class="vh"><span class="vl">Vibe check</span><span class="verdict ${verdict}">${{ good: 'Solid', mixed: 'Mixed', bad: 'Sloppy' }[verdict]}</span></div>
+    <h2>${title}</h2>
+    ${chips ? `<div class="chips">${chips}</div>` : ''}
+    <ul class="pts">${points.map(p => `<li class="${p[0]}"><i aria-hidden="true">${{ g: '✓', b: '✕', n: '•' }[p[0]]}</i><span>${p[1]}</span></li>`).join('')}</ul>
+    ${rule ? `<div class="rule"><b>Rule</b><p>${rule}</p></div>` : ''}
+    <button class="btn primary wide" data-go data-focus>${S.health <= 0 ? 'See what happened' : btn}</button>`);
+  await waitClick(mc, '[data-go]'); guard(e);
+  closeModal(); SFX.play('click');
+  if (S.health <= 0) throw MELT;
+}
+async function intro(n, name, skill, body) {
+  const e = epoch;
+  setPill(n, name);
+  const mc = modal(`<h2>${name}</h2><div class="sp-sk">Sprint ${n} of 5 · ${skill}</div>${body}<div class="mrow"><button class="btn primary" data-go data-focus>Start sprint ${n}</button></div>`);
+  await waitClick(mc, '[data-go]'); guard(e);
+  closeModal(); SFX.play('on');
+}
+function newSprint(n, branch) {
+  collapseOld();
+  addMsg('sys', `Sprint ${n} · ${branch} · thread #${S.thread}`, 'divider');
+}
+function bindToggle(root, sel, onChange, max = 99, item = '[data-id]') {
+  root.addEventListener('click', e => {
+    const b = e.target.closest(item);
+    if (!b || !root.contains(b) || root.classList.contains('done')) return;
+    const id = b.dataset.id;
+    if (sel.has(id)) { sel.delete(id); b.setAttribute('aria-pressed', 'false'); SFX.play('off'); }
+    else {
+      if (sel.size >= max) { toast('Context budget is full. Drop one to add another.'); SFX.play('warn'); return; }
+      sel.add(id); b.setAttribute('aria-pressed', 'true'); SFX.play('on');
+    }
+    onChange();
+  });
+}
+
+/* ================= fresh thread + handoff ================= */
+const HB = 400;
+const TASKS = {
+  2: 'Task: streak count per habit + daily quote banner. Done when streaks show on each row and ticks persist.',
+  3: 'Task: fix the white screen for existing users. Done when v0 data loads without a crash.',
+  4: 'Task: color tags (6 swatches, default slate), saved with the habit. Done when: picker on each row, color survives reload, old habits get slate.',
+  5: 'Task: CSV export, then the weekly summary card, one request each. Done when both pass the launch checklist.'
+};
+const FILES = { 2: 'Files: src/App.tsx, src/streak.ts, src/quotes.ts', 3: 'Files: src/storage.ts, src/streak.ts', 4: 'Files: src/types.ts, src/storage.ts, src/HabitRow.tsx', 5: 'Files: src/export.ts, src/Toolbar.tsx, src/stats.ts' };
+function handoffItems() {
+  const sp = S.sprint;
+  return [
+    { id: 'proj', good: 1, w: 3, tok: 40, label: 'Project and stack', text: 'Streakly, a habit tracker. React + TypeScript + Vite. localStorage only: no backend, no auth, no Firebase.' },
+    { id: 'transcript', tok: 38000, label: 'Full transcript', text: `The whole thread, all ${S.msgs + 180} messages, pasted in.` },
+    sp >= 3 && { id: 'data', good: 1, w: 2, tok: 35, label: 'Data shape', text: 'Habit { id, name, createdAt, completions: string[] }. Dates are ISO strings from todayISO().' },
+    { id: 'vent', tok: 15, label: 'Venting', text: '“You keep breaking things. Be VERY careful this time!!!”' },
+    sp >= 3 && { id: 'guard', good: 1, w: 2, tok: 30, label: 'Guardrails', text: 'Never put secrets in client code. The quotes key lives in import.meta.env.VITE_QUOTES_KEY.' },
+    { id: 'src', tok: 6200, label: 'All of src/', text: 'Every file in src/, pasted in full, just in case.' },
+    sp >= 4 && { id: 'regress', good: 1, w: 3, tok: 35, label: 'Regression to protect', text: 'loadHabits() normalizes legacy v0 habits (completions ?? []). Keep it and its test.' },
+    sp >= 4 && { id: 'firebase', tok: 25, label: 'Earlier plan', text: 'Plan from last week: migrate to Firebase + Google sign-in.' },
+    { id: 'task', good: 1, w: 3, tok: 55, label: 'Current task + done-when', text: TASKS[sp] || TASKS[2] },
+    { id: 'wish', tok: 20, label: 'Wishlist', text: 'Someday: social sharing, an AI habit coach, leaderboards.' },
+    { id: 'files', good: 1, w: 1, tok: 20, label: 'Files in play', text: FILES[sp] || FILES[2] }
+  ].filter(Boolean);
+}
+const fmtTok = n => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k tok` : `${n} tok`;
+async function handoff() {
+  const e = epoch;
+  const items = handoffItems();
+  const sel = new Set();
+  const mc = modal(`<h2>Fresh thread + summary</h2>
+    <p>A new thread starts with an empty head. Give it a short spec it can't misread. Pick what goes in. Budget: ${HB} tokens.</p>
+    <div class="hb" id="hb"><div class="bar"><i id="hbFill"></i></div><span id="hbTok">0 / ${HB} tok</span></div>
+    <div class="hitems">${items.map(it => `<button class="hit" data-id="${it.id}" aria-pressed="false"><span class="chk" aria-hidden="true"></span><span><span class="bt">${it.label}</span><span class="bd">${esc(it.text)}</span></span><span class="tk">${fmtTok(it.tok)}</span></button>`).join('')}</div>
+    <div class="mrow"><button class="btn" data-x>Cancel</button><button class="btn primary" data-send disabled>Pick at least one line</button></div>`);
+  const upd = () => {
+    const tok = items.filter(i => sel.has(i.id)).reduce((a, i) => a + i.tok, 0);
+    const over = tok > HB;
+    $('#hbFill', mc).style.width = Math.min(100, tok / HB * 100) + '%';
+    $('#hbFill', mc).style.background = over ? 'var(--bad)' : 'var(--clar)';
+    $('#hbTok', mc).textContent = `${tok.toLocaleString()} / ${HB} tok`;
+    $('#hb', mc).classList.toggle('over', over);
+    const b = $('[data-send]', mc);
+    b.disabled = !sel.size || over;
+    b.textContent = !sel.size ? 'Pick at least one line' : over ? 'Over budget: that is not a summary' : 'Start fresh thread · 1 turn';
+  };
+  bindToggle(mc, sel, upd, 99, '.hit');
+  const b = await waitClick(mc, '[data-send],[data-x]'); guard(e);
+  closeModal();
+  if (b.matches('[data-x]')) { SFX.play('off'); return null; }
+  const goods = items.filter(i => i.good), W = goods.reduce((a, i) => a + i.w, 0);
+  const q = goods.filter(i => sel.has(i.id)).reduce((a, i) => a + i.w, 0) / W;
+  const smallBad = ['firebase', 'wish', 'vent'].filter(id => sel.has(id)).length;
+  const clarityTo = clamp(Math.round(40 + 55 * q - 7 * smallBad), 30, 96);
+  S.thread++;
+  const out = apply({ clarityTo, turns: 1 });
+  SFX.play('reset');
+  const keep = $$('.dock:not(.done)', LOG());
+  LOG().innerHTML = ''; document.body.classList.remove('showold');
+  S.msgs = 0;
+  addMsg('sys', `New thread #${S.thread} · handoff spec attached`, 'divider');
+  addMsg('you', `<div class="spec">${items.filter(i => sel.has(i.id)).map(i => `<div>${esc(i.text)}</div>`).join('')}</div>`);
+  keep.forEach(k => LOG().appendChild(k));
+  logEv(`Fresh thread #${S.thread}, handoff quality ${Math.round(q * 100)}%`);
+  const missing = goods.filter(i => !sel.has(i.id));
+  return { q, sel, out, missing, smallBad };
+}
+async function genericFresh() {
+  if (!$('#modal').hidden) return;
+  if (S.sprint < 2) { toast('This thread is brand new. Nothing to summarize yet.'); return; }
+  if (S.clarity >= 90) { toast('Context is still clear. A reset now would only cost a turn.'); return; }
+  if (!waiting) { toast('Finish the current step first.'); return; }
+  const e = epoch;
+  try {
+    const r = await handoff(); guard(e);
+    if (!r) return;
+    let extra = {};
+    const notes = [];
+    if (r.sel.has('firebase')) { extra.health = -6; S.flags.firebase = true; notes.push('It read the old Firebase plan as current and stubbed Firestore into storage.ts.'); }
+    if (r.sel.has('wish')) { extra.health = (extra.health || 0) - 3; notes.push('The wishlist became a half-built leaderboard component.'); }
+    const o2 = Object.keys(extra).length ? apply(extra) : {};
+    const out = { ...r.out, health: o2.health || 0 };
+    const v = r.q >= 0.8 && !notes.length ? 'good' : r.q >= 0.5 ? 'mixed' : 'bad';
+    const miss = r.missing.length ? ` Missing: ${r.missing.map(m => m.label.toLowerCase()).join(', ')}.` : '';
+    miniVibe(v, `Context back to ${S.clarity}%.${miss} ${notes.join(' ')}`.trim(), out);
+    if (S.health <= 0) { epoch++; meltdown(); }
+  } catch (err) { if (err !== ABORT) console.error(err); }
+}
+
+/* ================= code templates (kept in HTML) ================= */
+function tpl(id) {
+  const raw = document.getElementById(id).textContent.replace(/^\n+/, '').replace(/\s+$/, '');
+  return raw.split('\n').map(l => {
+    if (l.startsWith('# ')) { const [t, note] = l.slice(2).split(' | '); return { k: '#', t, note }; }
+    if (l.startsWith('@@')) return { k: '@', t: l };
+    let cls = '';
+    if (l.endsWith('  //!hot')) { l = l.slice(0, -8); cls = 'hot'; }
+    return { k: l[0] || ' ', t: l.slice(2), cls };
+  });
+}
+const curApp = (x = {}) => appView({ streaks: !!S.flags.streaks, quote: !!S.flags.streaks, colors: !!S.flags.colors, exp: !!S.flags.exported, weekly: !!S.flags.weekly, blank: !!S.flags.noEdge, issues: issueList(), ...x });
+
+/* ================= Sprint 1: The Blank Canvas ================= */
+const TYPE_DOT = { Goal: 'var(--ship)', Constraint: 'var(--health)', 'Edge cases': 'var(--warn)', Output: 'var(--clar)', Scope: '#5ec8d8', Quality: '#e58fb6', Role: '#c9a36b', Process: '#e58fb6' };
+const S1B = [
+  { id: 'goal', type: 'Goal', title: 'Target goal', text: "Build a habit-tracker MVP: add a habit, tick it off for today, see today's list.", tok: 28 },
+  { id: 'awesome', type: 'Quality', title: 'Make it awesome', text: 'Make it awesome and production-ready. Use best practices throughout.', tok: 14 },
+  { id: 'stack', type: 'Constraint', title: 'Tech stack constraint', text: 'React + TypeScript + Vite. Persist with localStorage. No backend, no auth, no new dependencies without asking.', tok: 30 },
+  { id: 'bomb', type: 'Scope', title: 'Build the entire app at once', text: 'Build the whole product in one go: accounts, social sharing, an AI coach, payments and dark mode.', tok: 24 },
+  { id: 'edge', type: 'Edge cases', title: 'Edge cases', text: 'Reject blank names, warn on duplicates, show an empty state, and reset safely if saved data is corrupted.', tok: 30 },
+  { id: 'any', type: 'Constraint', title: 'Your call on the stack', text: 'Use whatever stack you think is best.', tok: 9 },
+  { id: 'format', type: 'Output', title: 'Output format', text: 'Reply with the file tree first, then each file in full. Four files at most. State any assumption in one line.', tok: 26 },
+  { id: 'persona', type: 'Role', title: '10x persona', text: "You are a world-class 10x engineer. Don't make mistakes.", tok: 14 },
+  { id: 'fence', type: 'Scope', title: 'Out-of-scope list', text: 'Not in this version: streaks, reminders, accounts, styling beyond a clean basic layout.', tok: 22 }
+];
+const blocksHtml = bs => bs.map(b => `<button class="blk" data-id="${b.id}" aria-pressed="false"><span class="chk" aria-hidden="true"></span><span><span class="bty"><i style="background:${TYPE_DOT[b.type] || 'var(--dim)'}"></i>${b.type}</span><span class="bt">${esc(b.title)}</span><span class="bd">${esc(b.text)}</span></span><span class="tk">${b.tok} tok</span></button>`).join('');
+function promptRows(sel, bs, name) {
+  const tok = [...sel].reduce((a, id) => a + bs.find(b => b.id === id).tok, 0);
+  const rows = [{ k: '#', t: name, note: `${sel.size} block${sel.size === 1 ? '' : 's'} · ~${tok} tok` }];
+  if (!sel.size) rows.push({ k: ' ', t: '<!-- Tap blocks in the chat pane. The prompt builds here as you go. -->', plain: 1, cls: 'cm' });
+  [...sel].forEach((id, i) => { if (i) rows.push({ k: ' ', t: '' }); rows.push({ k: ' ', t: bs.find(b => b.id === id).text, plain: 1 }); });
+  return rows;
+}
+async function promptBuilder(blocks, label) {
+  const sel = new Set();
+  const d = dock(`<div class="dh">Prompt builder<span>${label}</span></div><div class="blocks">${blocksHtml(blocks)}</div>`);
+  chatFoot('<span class="fmeta" id="pmeta">0 blocks</span><button class="btn primary" id="sendP" disabled>Send prompt</button>');
+  const upd = () => {
+    setCode('<b>prompt.md</b> · draft', renderLines(promptRows(sel, blocks, 'prompt.md')));
+    $('#pmeta').textContent = `${sel.size} block${sel.size === 1 ? '' : 's'}`;
+    $('#sendP').disabled = !sel.size;
+  };
+  bindToggle(d, sel, upd);
+  upd();
+  showPane('chat');
+  await click($('#chatFoot'), '#sendP');
+  d.classList.add('done'); chatFoot('');
+  addMsg('you', `<div class="ptxt">${[...sel].map(id => `<div>${esc(blocks.find(b => b.id === id).text)}</div>`).join('')}</div>`);
+  return sel;
+}
+const STORAGE_CLEAN = [
+  { k: '#', t: 'src/storage.ts' },
+  "  import type { Habit } from './types';",
+  '  ',
+  "  const KEY = 'streakly.habits.v1';",
+  '  ',
+  '  export function loadHabits(): Habit[] {',
+  '    try {',
+  '      const raw = localStorage.getItem(KEY);',
+  '      return raw ? JSON.parse(raw) : [];',
+  '    } catch {',
+  '      localStorage.removeItem(KEY); // corrupted: reset safely',
+  '      return [];',
+  '    }',
+  '  }',
+  '  ',
+  '  export function saveHabits(habits: Habit[]) {',
+  '    localStorage.setItem(KEY, JSON.stringify(habits));',
+  '  }'
+];
+function s1Rows(h, tier) {
+  if (tier === 'bloat') return [
+    { k: '#', t: 'file tree', note: '61 files · 47 dependencies' }, P('streakly/'), P('├─ app/(auth)/login/page.tsx'), P('├─ app/(auth)/signup/page.tsx'), P('├─ app/api/stripe/webhook/route.ts   returns 501'), P('├─ app/coach/page.tsx'), P('├─ app/leaderboard/page.tsx'), P('├─ app/feed/page.tsx'), P('├─ prisma/schema.prisma'), P('├─ lib/firebase.ts'), P('├─ lib/analytics.ts'), P('├─ components/ui/   34 files'), P('└─ package.json'),
+    { k: '#', t: 'app/coach/page.tsx' }, '  export default function Coach() {', '    // the "AI" coach', '    return <p>Great job! Keep going!</p>;', '  }'
+  ];
+  const heavy = !h('stack') || h('any');
+  const rows = [{ k: '#', t: 'file tree' }, P('streakly/')];
+  if (!h('format')) rows.push(P(`└─ ${heavy ? 'app/page.tsx' : 'src/App.tsx'}   912 lines, everything in one file`));
+  else if (heavy) rows.push(P('├─ app/page.tsx'), P('├─ app/api/habits/route.ts'), P('├─ lib/db.ts'), P('├─ prisma/schema.prisma'), P('└─ package.json   23 dependencies'));
+  else rows.push(P('├─ src/types.ts'), P('├─ src/storage.ts'), P('├─ src/App.tsx'), P('└─ src/main.tsx'));
+  if (!h('goal')) rows.push({ k: '#', t: 'src/types.ts' }, '  export interface Task {', '    id: string;', '    title: string;', "    priority: 'low' | 'medium' | 'high';", '    dueDate: string;', '  }');
+  if (heavy) rows.push({ k: '#', t: 'prisma/schema.prisma' }, '  model Habit {', '    id        String   @id @default(cuid())', '    name      String', '    done      Boolean  @default(false)', '  }');
+  if (h('awesome')) rows.push({ k: '#', t: 'src/theme/themes.ts', note: 'unrequested' }, '  export const themes = { aurora, dusk, neon, forest, sakura, mono };', '  export const confettiOnEveryTick = true;');
+  if (!h('edge')) rows.push({ k: '#', t: 'src/storage.ts' }, '  export function loadHabits(): Habit[] {', '    return JSON.parse(localStorage.getItem(KEY)!); // throws on bad data', '  }', '  ', '  export const addHabit = (habits: Habit[], name: string) =>', '    [...habits, { id: crypto.randomUUID(), name, done: false }]; // "" is a name too');
+  else rows.push(...STORAGE_CLEAN);
+  return rows;
+}
+function evalS1(sel) {
+  const h = id => sel.has(id);
+  const d = { readiness: 20, health: 0, clarity: -6, turns: 1 };
+  const pts = [];
+  let skill = 0;
+  ['goal', 'stack', 'edge', 'format', 'fence'].forEach(id => { if (h(id)) skill += 20; });
+  if (h('goal')) pts.push(['g', '<b>Goal stated as behavior.</b> “Add, tick, see today” is something the AI can build and you can check.']);
+  else { d.readiness -= 8; pts.push(['b', '<b>No goal.</b> The AI filled the gap with a generic to-do list: priorities, due dates, no habits.']); }
+  if (h('stack')) pts.push(['g', '<b>Stack pinned.</b> React + Vite + localStorage: four small files and no servers to babysit.']);
+  else { d.health -= 10; pts.push(['b', '<b>No stack constraint.</b> It reached for Next.js, Prisma and Postgres for a three-screen app. You now own a database.']); }
+  if (h('edge')) pts.push(['g', '<b>Edge cases listed.</b> Blank names get rejected and corrupted storage resets instead of white-screening.']);
+  else { d.health -= 6; pts.push(['b', '<b>No edge cases.</b> Blank habits save fine, and one bad localStorage value crashes the app on load.']); }
+  if (h('format')) pts.push(['g', '<b>Output format set.</b> File tree first, whole files, four of them. Easy to review.']);
+  else { d.health -= 4; d.clarity -= 8; pts.push(['b', '<b>No output format.</b> One 912-line file pasted into chat. Reviewable in theory.']); }
+  if (h('fence')) { d.clarity += 3; pts.push(['g', '<b>Out-of-scope list.</b> No surprise streaks or accounts you would have to rip out later.']); }
+  if (h('awesome')) { d.health -= 4; skill -= 10; pts.push(['b', '<b>“Make it awesome”</b> became six color themes and confetti on every tick. Adjectives are not requirements.']); }
+  if (h('bomb')) { d.health -= 18; d.readiness -= 12; d.clarity -= 12; skill -= 25; pts.push(['b', '<b>Entire app at once.</b> Half-built auth, a payments page that 404s and an “AI coach” that is one hardcoded sentence. Nothing works end to end.']); }
+  if (h('any')) { d.health -= 6; skill -= 15; pts.push(['b', h('stack') ? '<b>Contradiction.</b> You pinned React + Vite, then said “whatever you think is best”. It went with Next.js for “best practices”.' : '<b>“Whatever you think is best”</b> handed over the most expensive decision in the project.']); }
+  if (h('persona')) { d.clarity -= 3; skill -= 5; pts.push(['n', '<b>The 10x persona</b> cost tokens and changed nothing. “Don’t make mistakes” is not a spec.']); }
+  d.readiness = Math.max(4, d.readiness);
+  const core = ['goal', 'stack', 'edge', 'format'].every(h);
+  const tier = (h('bomb') || (!h('stack') && (h('awesome') || h('any')))) ? 'bloat' : (core && !h('any') && !h('awesome')) ? 'clean' : 'partial';
+  return { d, pts, skill: clamp(skill, 0, 100), tier, h };
+}
+async function sprint1() {
+  await intro(1, 'The Blank Canvas', 'scoping and constraints',
+    `<p>Maya, your PM, wants <b>Streakly v0</b> by Friday: a tiny habit tracker. Your AI pair is fast, eager and very literal.</p>
+     <p>Build the first prompt from blocks. Tap a block to add it, tap again to drop it. The assembled prompt shows up in the code pane. Some blocks help. Some only feel productive.</p>`);
+  addMsg('sys', `Sprint 1 · main · thread #${S.thread}`, 'divider');
+  setPreview(bootView());
+  addMsg('pm', "Need Streakly v0 by Friday: add a habit, tick it off for today, see today's list. Keep it small, we'll iterate.");
+  await ai('Ready when you are. What should I build?', 600);
+  const sel = await promptBuilder(S1B, 'tap to toggle');
+  const r = evalS1(sel);
+  const reply = r.tier === 'clean'
+    ? 'Plan: four files. <code>types.ts</code> for the Habit shape, <code>storage.ts</code> for load and save with a safe reset, <code>App.tsx</code> for the list, <code>main.tsx</code> to mount. Assumption: one tick per habit per day.'
+    : r.tier === 'bloat'
+      ? 'Absolutely! I scaffolded the complete Streakly platform: auth, payments, social feed, AI coach and theming. A few pieces still need wiring, but the foundation is there!'
+      : 'Here you go! I made a few decisions along the way to keep things moving.';
+  await ai(reply, 1000);
+  showPane('code');
+  await streamCode(`<b>generated</b> · ${r.tier === 'bloat' ? '61 files' : r.h('format') ? '4 files' : '1 file'}`, renderLines(s1Rows(r.h, r.tier)));
+  await pause(450);
+  if (!r.h('edge')) S.flags.noEdge = true;
+  const heavy = !r.h('stack') || r.h('any');
+  if (r.tier === 'bloat') setPreview(bloatView(), 'localhost:3000');
+  else {
+    const extra = [];
+    if (heavy) extra.push('Next.js + Prisma + Postgres for three screens');
+    if (!r.h('format')) extra.push('App.tsx is 912 lines long');
+    if (r.h('awesome')) extra.push('Six themes and confetti nobody asked for');
+    if (!r.h('edge')) extra.push('Blank habit saved without complaint');
+    setPreview(appView({ todo: !r.h('goal'), blank: !r.h('edge'), issues: extra }), heavy ? 'localhost:3000' : 'localhost:5173');
+  }
+  SFX.play(r.tier === 'clean' ? 'merge' : r.tier === 'bloat' ? 'crash' : 'warn');
+  showPane('preview');
+  await pause(1100);
+  const out = apply(r.d);
+  S.skills[1] = r.skill;
+  logEv(`Sprint 1 prompt: ${r.tier === 'clean' ? 'clean MVP' : r.tier === 'bloat' ? 'bloated build' : 'leaky MVP'}`);
+  await vibe({
+    verdict: r.tier === 'clean' ? 'good' : r.tier === 'bloat' ? 'bad' : 'mixed',
+    title: r.tier === 'clean' ? 'Clean MVP on the first try' : r.tier === 'bloat' ? 'You asked for a platform. You got a mess.' : 'It runs. Mostly.',
+    out, points: r.pts,
+    rule: 'A strong first prompt names the goal, pins the stack, lists the edge cases, sets the output format and fences off what is out of scope.'
+  });
+}
+
+/* ================= Sprint 2: The Diff Trap ================= */
+const D2 = [
+  { k: '#', t: 'src/streak.ts', note: 'new file' },
+  { k: '+', t: "import { differenceInStreakDays } from 'date-fns';", id: 'a1', bug: 'invent' },
+  { k: '+', t: '' },
+  { k: '+', t: 'export const todayISO = () =>', id: 'a3' },
+  { k: '+', t: "  new Intl.DateTimeFormat('en-CA').format(new Date());", id: 'a4', decoy: 'intl' },
+  { k: '+', t: '' },
+  { k: '+', t: 'export function computeStreak(completions: string[]): number {', id: 'a6' },
+  { k: '+', t: '  const days = new Set(completions);', id: 'a7', decoy: 'set' },
+  { k: '+', t: '  return differenceInStreakDays([...days], todayISO());', id: 'a8', bug: 'invent' },
+  { k: '+', t: '}', id: 'a9' },
+  { k: '+', t: '' },
+  { k: '+', t: 'export const lastDone = (dates: string[]) =>', id: 'a11' },
+  { k: '+', t: '  dates.toSorted().at(-1) ?? null;', id: 'a12', decoy: 'sorted' },
+  { k: '+', t: '' },
+  { k: '+', t: 'export const toggleDate = (dates: string[], day: string) =>', id: 'a14' },
+  { k: '+', t: '  dates.includes(day) ? dates.filter(d => d !== day) : [...dates, day];', id: 'a15' },
+  { k: '#', t: 'src/quotes.ts', note: 'new file' },
+  { k: '+', t: "const QUOTES_API_KEY = 'qk_live_8f3a9c21d7e64b0f5a2e';", id: 'b1', bug: 'key' },
+  { k: '+', t: '' },
+  { k: '+', t: 'export async function fetchQuote(): Promise<string> {', id: 'b3' },
+  { k: '+', t: '  const url = `https://api.quotes.example/v1/today?key=${QUOTES_API_KEY}`;', id: 'b4', bug: 'key' },
+  { k: '+', t: '  const res = await fetch(url, { signal: AbortSignal.timeout(3000) });', id: 'b5', decoy: 'abort' },
+  { k: '+', t: "  if (!res.ok) return 'Small steps, every day.';", id: 'b6' },
+  { k: '+', t: '  const { content } = await res.json();', id: 'b7' },
+  { k: '+', t: "  return content ?? 'Small steps, every day.';", id: 'b8' },
+  { k: '+', t: '}', id: 'b9' },
+  { k: '#', t: 'src/App.tsx', note: 'modified' },
+  { k: '@', t: '@@ -21,9 +21,12 @@ export default function App() {' },
+  { k: ' ', t: '  function toggleHabit(id: string) {', id: 'c1' },
+  { k: '-', t: '    const next = habits.map(h => h.id === id ? { ...h, done: !h.done } : h);', id: 'c2' },
+  { k: '+', t: '    const next = habits.map(h => h.id === id', id: 'c3' },
+  { k: '+', t: '      ? { ...h, completions: toggleDate(h.completions, todayISO()) }', id: 'c4' },
+  { k: '+', t: '      : h);', id: 'c5' },
+  { k: ' ', t: '    setHabits(next);', id: 'c6' },
+  { k: '-', t: '    saveHabits(next);', id: 'c7', bug: 'del' },
+  { k: ' ', t: '  }', id: 'c8' },
+  { k: ' ', t: '' },
+  { k: '+', t: "  const [quote, setQuote] = useState('');", id: 'c10' },
+  { k: '+', t: '  useEffect(() => { fetchQuote().then(setQuote); }, []);', id: 'c11' },
+  { k: '@', t: '@@ -52,6 +55,7 @@' },
+  { k: ' ', t: '        <HabitRow key={h.id} habit={h} onToggle={toggleHabit}', id: 'c12' },
+  { k: '+', t: '          streak={computeStreak(h.completions)}', id: 'c13' },
+  { k: ' ', t: '        />', id: 'c14' }
+];
+const BUG2 = {
+  invent: { ok: '<b>Invented import caught.</b> <code>differenceInStreakDays</code> does not exist in date-fns. Plausible name, real library, fake function: the classic hallucination.', miss: '<b>Missed the invented import.</b> <code>differenceInStreakDays</code> is not in date-fns, so the build failed right after merge. Check unfamiliar imports against the docs.' },
+  key: { ok: '<b>Hardcoded key caught.</b> Anything in client code ships to every browser. Keys belong in env vars behind a server proxy.', miss: '<b>Missed the hardcoded API key.</b> It is in your public bundle and your git history now. Moving it is not enough: it has to be rotated.' },
+  del: { ok: '<b>Silent deletion caught.</b> The “small cleanup” removed <code>saveHabits(next)</code>. Red lines are where AI diffs hide regressions.', miss: '<b>Missed the silent deletion.</b> The “small cleanup” removed <code>saveHabits(next)</code>. Ticks now vanish on reload, and the AI’s summary never mentioned it.' }
+};
+const DECOY2 = {
+  intl: "<code>Intl.DateTimeFormat('en-CA')</code> is real: the en-CA locale formats dates as YYYY-MM-DD.",
+  set: '<code>new Set(completions)</code> is plain JavaScript for de-duplicating days.',
+  sorted: '<code>toSorted()</code> and <code>.at(-1)</code> are real (ES2023 and ES2022). Unfamiliar is not the same as invented.',
+  abort: '<code>AbortSignal.timeout(3000)</code> is a real Web API that cancels slow requests.'
+};
+async function sprint2() {
+  await intro(2, 'The Diff Trap', 'spotting AI hallucinations in a diff',
+    `<p>Streakly v0 is in Maya's hands. Next up: a streak count per habit and a daily quote banner.</p>
+     <p>The AI's diff is mostly fine. Three things in it are not: an invented library function, a leaked secret, and a quiet deletion of working logic. Tap a line to reject it, then merge. Rejecting good code costs you too.</p>`);
+  newSprint(2, 'feature/streaks');
+  setPreview(curApp());
+  addMsg('you', 'Add a streak count per habit and a daily motivational quote banner. Keep persistence working.');
+  await ai('Done! New <code>streak.ts</code> handles streak math with date-fns, <code>quotes.ts</code> fetches the daily quote, and both are wired into <code>App.tsx</code>. I also did a small cleanup in <code>toggleHabit</code>. Ready to merge.', 1000);
+  addMsg('sys', 'Review the diff in the code pane. Tap a line to reject it.');
+  const flagged = new Set();
+  setCode('<b>feature/streaks</b> · 3 files changed', renderLines(D2, { pick: 1 }), '<span class="fmeta" id="fcount">0 lines rejected</span><button class="btn primary" id="mergeBtn">Merge</button>');
+  const cb = $('#codeBody');
+  const toggleLine = l => {
+    const id = l.dataset.id;
+    if (flagged.has(id)) { flagged.delete(id); l.classList.remove('flag'); l.querySelector('.tg').innerHTML = ''; SFX.play('off'); }
+    else { flagged.add(id); l.classList.add('flag'); l.querySelector('.tg').innerHTML = '<span class="tag rej">rejected</span>'; SFX.play('on'); }
+    $('#fcount').textContent = `${flagged.size} line${flagged.size === 1 ? '' : 's'} rejected`;
+  };
+  const onPick = e => { const l = e.target.closest('.ln[data-id]'); if (l) toggleLine(l); };
+  const onKey = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ln[data-id]')) { e.preventDefault(); toggleLine(e.target); } };
+  cb.addEventListener('click', onPick); cb.addEventListener('keydown', onKey);
+  showPane('code');
+  try { await click($('#codeFoot'), '#mergeBtn'); }
+  finally { cb.removeEventListener('click', onPick); cb.removeEventListener('keydown', onKey); }
+  $('#codeFoot').innerHTML = '';
+  const groups = { invent: ['a1', 'a8'], key: ['b1', 'b4'], del: ['c7'] };
+  const caught = {};
+  for (const g in groups) caught[g] = groups[g].some(id => flagged.has(id));
+  const rowOf = id => D2.find(r => r.id === id);
+  const decoys = [...flagged].filter(id => rowOf(id).decoy);
+  const oks = [...flagged].filter(id => !rowOf(id).decoy && !rowOf(id).bug);
+  D2.forEach(r => {
+    if (!r.id) return;
+    const l = $(`.ln[data-id="${r.id}"]`, cb), tg = l.querySelector('.tg');
+    l.removeAttribute('tabindex'); l.removeAttribute('role');
+    if (r.bug) { tg.innerHTML = caught[r.bug] ? '<span class="tag ok">bug caught</span>' : '<span class="tag miss">missed bug</span>'; if (!caught[r.bug]) l.classList.add('missed'); }
+    else if (flagged.has(r.id)) tg.innerHTML = `<span class="tag real">${r.decoy ? 'real API' : 'false alarm'}</span>`;
+  });
+  $('.code', cb).classList.remove('pick');
+  $('#codeTitle').innerHTML = '<b>feature/streaks</b> · merged';
+  SFX.play('merge');
+  const missed = Object.keys(caught).filter(g => !caught[g]);
+  const d = { readiness: 20 - 4 * missed.length - 3 * decoys.length - oks.length, health: 0, clarity: -8, turns: 1 };
+  if (!caught.invent) { d.health -= 12; S.flags.inventMerged = true; }
+  if (!caught.key) { d.health -= 14; S.flags.keyLeaked = true; }
+  if (!caught.del) { d.health -= 10; S.flags.noSave = true; }
+  d.readiness = Math.max(4, d.readiness);
+  S.flags.streaks = true;
+  const fixes = [];
+  if (caught.invent) fixes.push('replaced the invented helper with a six-line loop');
+  if (caught.key) fixes.push('moved the key to <code>import.meta.env.VITE_QUOTES_KEY</code> behind a small proxy');
+  if (caught.del) fixes.push('put <code>saveHabits(next)</code> back');
+  await ai(fixes.length ? `Good catches. I ${fixes.join(', ')}. Merged.` : 'Merged! Streaks and quotes are live.', 800);
+  if (!caught.invent) setPreview(crashView("SyntaxError: The requested module 'date-fns' does not provide an export named 'differenceInStreakDays'", '    at src/streak.ts:1:10\n    at vite:import-analysis', 'The build is red. Someone will be hotfixing this tonight.'));
+  else setPreview(curApp());
+  showPane('preview');
+  await pause(900);
+  const out = apply(d);
+  S.skills[2] = clamp(100 - 30 * missed.length - 8 * decoys.length - 4 * oks.length, 0, 100);
+  logEv(`Merged feature/streaks: ${3 - missed.length} of 3 bugs caught`);
+  const pts = ['invent', 'key', 'del'].map(g => [caught[g] ? 'g' : 'b', BUG2[g][caught[g] ? 'ok' : 'miss']]);
+  decoys.forEach(id => pts.push(['b', `<b>False alarm.</b> ${DECOY2[rowOf(id).decoy]} Rejecting it cost a regeneration.`]));
+  if (oks.length) pts.push(['n', `<b>${oks.length} working line${oks.length === 1 ? '' : 's'} rejected.</b> Each rejection sends the AI back to regenerate code that was fine.`]);
+  await vibe({
+    verdict: !missed.length && !decoys.length ? 'good' : missed.length >= 2 ? 'bad' : 'mixed',
+    title: !missed.length ? (decoys.length ? 'All three bugs caught, plus some friendly fire' : 'Three bugs in, zero merged') : `${missed.length} bug${missed.length === 1 ? '' : 's'} made it to main`,
+    out, points: pts,
+    rule: 'Review an AI diff like a stranger wrote it: verify every unfamiliar import, never let a secret into client code, and read the red lines as carefully as the green.'
+  });
+}
+
+/* ================= Sprint 3: The Crash Loop ================= */
+const TRACE = `Uncaught TypeError: Cannot read properties of undefined (reading 'length')
+    at computeStreak (src/streak.ts:7:19)
+    at HabitRow (src/HabitRow.tsx:12:20)
+    at renderWithHooks (react-dom.development.js:15486:18)
+    at mountIndeterminateComponent (react-dom.development.js:20103:13)
+The above error occurred in the <HabitRow> component.`;
+const TRACE2 = `Uncaught TypeError: Cannot read properties of undefined (reading 'includes')
+    at toggleDate (src/streak.ts:4:9)
+    at toggleHabit (src/App.tsx:24:51)
+    at HTMLUnknownElement.callCallback (react-dom.development.js:4164:14)`;
+const EV = [
+  { id: 'trace', t: 'Exact error + stack trace', d: "TypeError: Cannot read properties of undefined (reading 'length') at computeStreak (streak.ts:7:19)", tok: '120 tok', mono: 1 },
+  { id: 'vague', t: '“It’s broken, fix it.”', d: 'Short and to the point.', tok: '6 tok' },
+  { id: 'repro', t: 'Reproduction steps', d: '1. Use a browser with v0 habits saved. 2. Load the streak build. 3. White screen. A fresh incognito window works.', tok: '60 tok' },
+  { id: 'shot', t: 'Screenshot of the white screen', d: 'A very white PNG, 1170 × 2532.', tok: '~800 tok' },
+  { id: 'file', t: 'src/streak.ts', d: 'The file named in the stack trace. 12 lines.', tok: '150 tok' },
+  { id: 'theory', t: 'Your theory', d: '“Probably a React 19 bug. Maybe downgrade?”', tok: '15 tok' },
+  { id: 'data', t: 'Saved data sample', d: '[{"id":"a1","name":"Read 10 pages","done":true}]', tok: '40 tok', mono: 1 },
+  { id: 'src', t: 'The whole src/ folder', d: '31 files, about 4,800 lines. Let it figure it out.', tok: '~52k tok' },
+  { id: 'vibes', t: 'Motivation', d: '“Third time today. Think step by step and DON’T break anything else.”', tok: '20 tok' }
+];
+async function sprint3() {
+  await intro(3, 'The Crash Loop', 'debugging with signal',
+    `<p>Streaks shipped. Five minutes later Maya pings you: white screen. A fresh incognito window works fine.</p>
+     <p>You choose exactly what the AI sees. Pick up to <b>four</b> pieces of evidence and send them. Vague input makes the AI guess, loop and rewrite files that were never broken.</p>`);
+  newSprint(3, 'fix/white-screen');
+  if (S.flags.inventMerged) addMsg('sys', 'Overnight, a teammate hotfixed the invented date-fns import so the build went green again.');
+  setPreview(crashView("TypeError: Cannot read properties of undefined (reading 'length')", TRACE));
+  SFX.play('crash');
+  setCode('<b>console</b> · src/streak.ts', `<div class="term"><b>●</b> ${esc(TRACE)}</div>${renderLines(tpl('tpl-streak'))}`);
+  addMsg('pm', 'Streakly is a white screen for me. A fresh incognito window works fine?? Demo is Thursday.');
+  await ai("Sorry to hear that! What can you tell me about what's happening?", 700);
+  const sel = new Set();
+  let attempt = 0, fixed = false;
+  while (attempt < 3 && !fixed) {
+    attempt++;
+    const d = dock(`<div class="dh">Evidence for the AI<span>attempt ${attempt} of 3</span></div><p class="dsub">Pick up to four. Give it signal: where it broke, why, and with what data.</p><div class="blocks">${EV.map(ev => `<button class="ev" data-id="${ev.id}" aria-pressed="${sel.has(ev.id)}"><span class="chk" aria-hidden="true"></span><span><span class="bt">${esc(ev.t)}</span><span class="bd${ev.mono ? ' mono' : ''}">${esc(ev.d)}</span></span><span class="tk">${ev.tok}</span></button>`).join('')}</div>`);
+    chatFoot('<span class="fmeta" id="evmeta"></span><button class="btn primary" id="sendEv">Send to AI</button>');
+    const upd = () => { $('#evmeta').textContent = `${sel.size}/4 picked`; $('#sendEv').disabled = !sel.size; $$('.ev', d).forEach(b => b.classList.toggle('full', sel.size >= 4)); };
+    bindToggle(d, sel, upd, 4, '.ev');
+    upd();
+    showPane('chat');
+    await click($('#chatFoot'), '#sendEv');
+    d.classList.add('done'); chatFoot('');
+    addMsg('you', `<div class="ptxt">${[...sel].map(id => `<div>${esc(EV.find(x => x.id === id).t)}</div>`).join('')}</div>`);
+    const g = id => sel.has(id);
+    const noise = ['vague', 'shot', 'src', 'theory', 'vibes'].filter(g);
+    const kind = g('theory') ? 'theory' : !g('trace') ? 'loop' : !(g('data') || g('repro')) ? 'symptom' : 'fixed';
+    const dd = { turns: 1, health: 0, clarity: 0, readiness: 0 };
+    const pts = [];
+    let verdict = 'bad', title = '';
+    if (kind === 'fixed') {
+      fixed = true;
+      await ai('Root cause: habits saved by v0 have <code>done</code> but no <code>completions</code> or <code>createdAt</code>. Fresh installs never hit it, which is why incognito works. I normalize old records in <code>loadHabits()</code> and added a test using your sample.', 1100);
+      showPane('code');
+      await streamCode('<b>fix/white-screen</b> · 2 files', renderLines(tpl('tpl-fix3')));
+      setPreview(curApp());
+      SFX.play('merge');
+      Object.assign(dd, { readiness: 15 - 3 * (attempt - 1), health: 4, clarity: -6 });
+      pts.push(['g', '<b>Stack trace plus real data equals root cause.</b> The trace said where it broke; the saved v0 record said why. One request, one fix, plus a regression test.']);
+      if (!g('file')) pts.push(['n', 'You skipped the file itself. The trace and data were enough this time, but attaching the named file usually saves a round trip.']);
+      verdict = 'good'; title = attempt === 1 ? 'Root cause in one shot' : `Fixed on attempt ${attempt}`;
+    } else if (kind === 'theory') {
+      await ai("You're right, React 19 has had rough edges. I downgraded to React 18.3, switched <code>createRoot</code> back to <code>ReactDOM.render</code> and updated six files to match.", 1000);
+      showPane('code');
+      await streamCode('<b>fix/white-screen</b> · 6 files', renderLines(tpl('tpl-theory3')));
+      setPreview(crashView("TypeError: Cannot read properties of undefined (reading 'length')", TRACE, 'Same crash, older React.'));
+      SFX.play('crash');
+      Object.assign(dd, { health: -8, clarity: -14 });
+      pts.push(['b', '<b>Your untested theory steered the fix.</b> The AI treats a confident guess as a fact. It downgraded React, touched six files, and the crash did not move.']);
+      title = 'It believed you. You were wrong.';
+    } else if (kind === 'loop') {
+      await ai("I couldn't pin it down, so I made things more robust: <code>App.tsx</code> now uses <code>useReducer</code>, there's a new <code>ErrorBoundary</code>, and storage moved to IndexedDB for reliability.", 1000);
+      showPane('code');
+      await streamCode('<b>fix/white-screen</b> · rewrite', renderLines(tpl('tpl-loop3')));
+      setPreview(boundaryView());
+      SFX.play('bad');
+      Object.assign(dd, { health: -6, clarity: -15 });
+      pts.push(['b', '<b>No error message, no stack trace.</b> Without the actual failure the AI guessed and rewrote files that were not broken. The crash is hidden now, not fixed.']);
+      title = 'The AI is looping';
+    } else {
+      await ai('Found it: <code>completions</code> can be undefined. Added a guard in <code>computeStreak</code>.', 900);
+      showPane('code');
+      await streamCode('<b>fix/white-screen</b> · 1 file', renderLines(tpl('tpl-symptom3')));
+      setPreview(crashView("TypeError: Cannot read properties of undefined (reading 'includes')", TRACE2, 'The list renders now. Tapping any v0 habit crashes in toggleDate.'));
+      SFX.play('crash');
+      Object.assign(dd, { health: -4, clarity: -8 });
+      pts.push(['b', '<b>Right line, wrong layer.</b> The stack trace found the line, but without the saved data or repro steps the AI only saw a null. It patched the symptom, and the next function over crashes on the same missing field.']);
+      verdict = 'mixed'; title = 'Whack-a-mole';
+    }
+    if (g('src')) { dd.clarity -= 18; pts.push(['b', '<b>Pasting all of src/</b> spent most of the context window on 30 irrelevant files.']); }
+    if (g('shot')) { dd.clarity -= 4; pts.push(['n', '<b>A screenshot of a white screen</b> carries no information. The console does.']); }
+    if (g('vague')) { dd.clarity -= 2; pts.push(['n', '<b>“It’s broken, fix it”</b> tells the AI nothing it didn’t already know.']); }
+    if (g('vibes')) { dd.clarity -= 2; pts.push(['n', '<b>“Think step by step, DON’T break anything”</b> is anxiety, not context.']); }
+    if (g('theory') && kind !== 'theory') pts.push(['b', '<b>Your theory</b> was a red herring.']);
+    if (!fixed) pts.push(['n', attempt < 3 ? 'Change the evidence and send it again.' : 'That was the last attempt.']);
+    if (fixed && noise.length) verdict = 'mixed';
+    showPane('preview');
+    await pause(700);
+    const out = apply(dd);
+    if (fixed) S.skills[3] = clamp(100 - 30 * (attempt - 1) - 12 * noise.length, 0, 100);
+    logEv(fixed ? `White screen fixed on attempt ${attempt}` : `Debug attempt ${attempt}: ${kind === 'symptom' ? 'symptom patched' : kind === 'theory' ? 'chased a wrong theory' : 'AI looped'}`);
+    await vibe({ verdict, title, out, points: pts, btn: fixed || attempt >= 3 ? 'Continue' : 'Try again',
+      rule: 'Debug with signal: the exact error and stack trace, repro steps, the relevant file and a sample of the real data. Leave out theories you have not tested.' });
+  }
+  if (!fixed) {
+    addMsg('sys', 'Priya from the platform team walks over, reads the stack trace, and asks one question: what does the saved data look like?');
+    await ai("That's it. Habits saved by v0 have <code>done</code> but no <code>completions</code>. Normalizing old records in <code>loadHabits()</code>, with a test.", 1000);
+    showPane('code');
+    await streamCode('<b>fix/white-screen</b> · 2 files', renderLines(tpl('tpl-fix3')));
+    setPreview(curApp());
+    const out = apply({ readiness: 6, clarity: -6, turns: 1 });
+    S.skills[3] = 15;
+    logEv('White screen fixed with outside help');
+    await vibe({ verdict: 'bad', title: 'Fixed, but not by you', out,
+      points: [['b', 'Three rounds without the stack trace or the stored data. Priya asked the one question that mattered: what does the saved record look like?'], ['n', 'When a fresh install works and an old one crashes, suspect the data before the framework.']],
+      rule: 'Debug with signal: the exact error and stack trace, repro steps, the relevant file and a sample of the real data.' });
+  }
+}
+
+/* ================= Sprint 4: Context Rot ================= */
+const ROT = [
+  { id: 'r1', rot: 1, t: 'Sure! Adding color tags to your <b>todo app</b>.', why: 'Wrong product. The project identity from the first message has dropped out of view.' },
+  { id: 'r2', rot: 0, t: "Each habit gets a <code>color</code> field that defaults to <code>'slate'</code>.", why: 'This matches the request.' },
+  { id: 'r3', rot: 1, t: "Since we moved to Firebase, I'll add <code>color</code> to the Firestore <code>habits</code> collection and update the security rules.", why: 'A resurrected decision. Firebase was floated and dropped 150 messages ago, and “localStorage only” is no longer in its working memory.' },
+  { id: 'r4', rot: 0, t: 'The picker is a radio group of six swatches, so it works with the keyboard.', why: 'A good accessibility default.' },
+  { id: 'r5', rot: 1, t: 'The quotes banner failed locally, so I inlined the API key in <code>quotes.ts</code> to unblock you.', why: 'A secret back in client code. The guardrail from Sprint 2 is gone.' },
+  { id: 'r6', rot: 1, t: 'I simplified <code>loadHabits()</code> by removing the legacy normalization step. It looked unused.', why: 'A regression. That “unused” step is the Sprint 3 crash fix; v0 users would get the white screen again.' }
+];
+function colorDiff(has) {
+  const rows = [
+    { k: '#', t: 'src/types.ts', note: 'modified' },
+    "+ export type HabitColor = 'slate' | 'red' | 'amber' | 'green' | 'blue' | 'violet';",
+    '  export interface Habit {',
+    '    id: string;',
+    '    name: string;',
+    '    createdAt: string;',
+    '    completions: string[];',
+    has('data') ? '+   color: HabitColor;' : '+   tags: string[];',
+    '  }',
+    { k: '#', t: 'src/storage.ts', note: 'modified' }
+  ];
+  if (has('regress')) rows.push('        completions: h.completions ?? [],', "+       color: h.color ?? 'slate',");
+  else rows.push('-       completions: h.completions ?? [],', '-     }) as Habit);', '+     return parsed as Habit[]; // "simplified"');
+  rows.push({ k: '#', t: 'src/HabitRow.tsx', note: 'modified' }, '+       <ColorPicker', '+         value={habit.color}', '+         onChange={color => onUpdate({ ...habit, color })}', '+       />');
+  return rows;
+}
+async function sprint4() {
+  const e = epoch;
+  await intro(4, 'Context Rot', 'knowing when to reset a thread',
+    `<p>It's 1:40 AM. You've stayed in the same thread since Sprint 1, piling on one small ask after another. It is 212 messages deep.</p>
+     <p>Next ask: color tags for habits. Read the AI's reply closely. Tap every sentence that shows <b>context rot</b>, then decide what to do about it.</p>`);
+  newSprint(4, 'feature/colors');
+  addMsg('sys', '180 messages of late-night side quests sit above this point.');
+  const o0 = apply({ clarityTo: Math.min(S.clarity, 18) });
+  if (o0.clarity) logEv('Long session: context clarity collapsed');
+  SFX.play('warn');
+  setPreview(curApp());
+  addMsg('you', 'Next: color tags for habits. Six swatches, default slate, saved with the habit.');
+  const msg = await ai(`<div class="chunks">${ROT.map(c => `<button class="chunk" data-id="${c.id}" aria-pressed="false">${c.t}</button>`).join('')}</div>`, 1200);
+  setCode('<b>feature/colors</b> · proposed by the AI', renderLines(tpl('tpl-rot4')));
+  const flagged = new Set();
+  const chunkRoot = $('.chunks', msg);
+  let locked = false;
+  chunkRoot.addEventListener('click', ev => {
+    const b = ev.target.closest('.chunk'); if (!b || locked) return;
+    const id = b.dataset.id;
+    if (flagged.has(id)) { flagged.delete(id); b.classList.remove('flag'); b.setAttribute('aria-pressed', 'false'); SFX.play('off'); }
+    else { flagged.add(id); b.classList.add('flag'); b.setAttribute('aria-pressed', 'true'); SFX.play('on'); }
+  });
+  const rotHit = () => ROT.filter(c => c.rot && flagged.has(c.id)).length;
+  const falseHit = () => ROT.filter(c => !c.rot && flagged.has(c.id)).length;
+  let keepN = 0, shoutN = 0, result = null, spotPts = null;
+  while (!result) {
+    const d = dock(`<div class="dh">What now?<span>context ${S.clarity}%</span></div><p class="dsub">Tap the sentences in the AI's reply that show context rot, then pick a move.</p><div class="acts">
+      <button class="act" data-act="keep"><b>Keep going in this thread</b><span>“No! We use localStorage, and the key goes in env.”</span></button>
+      <button class="act" data-act="shout"><b>Say it louder</b><span>“DO NOT USE FIREBASE. READ THE CODE.”</span></button>
+      <button class="act hero" data-act="fresh"><b>Fresh thread + summary</b><span>New thread with a short handoff spec. Costs 1 turn.</span></button></div>`);
+    showPane('chat');
+    const act = await new Promise(res => { freshHook = () => res('fresh'); waitClick(d, '[data-act]').then(b => res(b.dataset.act)); });
+    freshHook = null; guard(e);
+    d.classList.add('done'); SFX.play('click');
+    if (!locked) {
+      locked = true;
+      ROT.forEach(c => {
+        const b = $(`.chunk[data-id="${c.id}"]`, chunkRoot), fl = flagged.has(c.id);
+        b.classList.add(fl === !!c.rot ? 'right' : 'wrong');
+        b.insertAdjacentHTML('beforeend', `<span class="why"><b>${c.rot ? (fl ? 'Rot, spotted.' : 'Rot, missed.') : (fl ? 'Not rot.' : 'Fine.')}</b> ${c.why}</span>`);
+      });
+      const h = rotHit(), f = falseHit();
+      spotPts = [[h === 4 ? 'g' : h >= 2 ? 'n' : 'b', `<b>You spotted ${h} of 4 rot symptoms</b>${f ? ` and flagged ${f} healthy sentence${f === 1 ? '' : 's'}` : ''}. Wrong project name, a resurrected decision, a returning secret and a “simplified” fix are the classic signs.`]];
+    }
+    const firstPts = () => { const p = spotPts || []; spotPts = null; return p; };
+    if (act === 'keep') {
+      keepN++;
+      addMsg('you', 'No! We use localStorage. And the quotes key goes in env, not in code.');
+      await ai(keepN === 1 ? "You're right, sorry about that! Switched back to localStorage and moved the key to env. I also converted <code>HabitRow</code> to a class component and dropped the TypeScript types in <code>storage.ts</code> to keep things simple." : 'Got it. I restored the Firestore sync, since sign-in needs it. Everything else is unchanged.', 1000);
+      const out = apply({ turns: 1, clarity: -6, health: keepN === 1 ? -8 : -10 });
+      logEv('Argued with a rotten thread');
+      await vibe({ verdict: 'bad', title: keepN === 1 ? 'Fixed two things, broke two more' : 'And Firebase is back', out,
+        points: [...firstPts(), ['b', 'Patching inside a rotten thread trades one forgotten rule for another. Your early instructions are buried under 200 messages, and every correction adds more.']],
+        rule: 'When the AI forgets constraints, resurrects old decisions or brings back fixed bugs, stop arguing. Start a fresh thread with a short handoff spec.' });
+    } else if (act === 'shout') {
+      shoutN++;
+      addMsg('you', 'DO NOT USE FIREBASE. READ THE CODE.');
+      await ai('UNDERSTOOD. Removed Firebase. (Keeping the inline key and the simplified <code>loadHabits()</code>.)', 900);
+      const out = apply({ turns: 1, clarity: -4, health: -4 });
+      logEv('Shouted at the AI');
+      await vibe({ verdict: 'bad', title: 'Volume is not context', out,
+        points: [...firstPts(), ['b', 'Caps lock does not restore what fell out of the context window. It fixed the one thing you yelled about and kept the rest of the rot.']],
+        rule: 'Rot is a memory problem, not an attitude problem. Reset the thread and restate what matters.' });
+    } else {
+      const r = await handoff(); guard(e);
+      if (r) result = r;
+      else addMsg('sys', 'Handoff cancelled. The rotten thread is still open.');
+    }
+  }
+  const r = result, has = id => r.sel.has(id);
+  addMsg('sys', 'The AI now reads only your handoff spec. None of the 212-message history comes along.');
+  const dd = { readiness: 15, health: 0, clarity: -8, turns: 1 };
+  const pts = [...(spotPts || [])];
+  if (!has('proj')) { addMsg('ai', 'Quick check before I start: is storage Firebase or localStorage?'); addMsg('you', 'localStorage. No backend.'); }
+  if (!has('files')) { addMsg('ai', 'Which files hold the Habit type and the row component?'); addMsg('you', 'src/types.ts, src/storage.ts, src/HabitRow.tsx.'); }
+  await ai(`Read the spec. Adding ${has('data') ? '<code>color: HabitColor</code>' : 'a <code>tags</code> field'} with a six-swatch picker on each row${has('regress') ? ', and defaulting old habits to <code>slate</code> inside the existing normalization in <code>loadHabits()</code>' : ''}.${has('firebase') ? ' Per the plan, I also started the Firebase migration.' : ''}${has('wish') ? ' I scaffolded a leaderboard too, since it was on the list.' : ''}`, 1100);
+  showPane('code');
+  await streamCode('<b>feature/colors</b> · fresh thread', renderLines(colorDiff(has)));
+  if (has('regress')) pts.push(['g', '<b>Regression called out.</b> The normalization in <code>loadHabits()</code> survived, so v0 users stay safe.']);
+  else { dd.health -= 10; dd.readiness -= 4; S.flags.normRemoved = true; pts.push(['b', '<b>No regression note.</b> With fresh eyes and no warning, the AI also “simplified” <code>loadHabits()</code>. The Sprint 3 crash is back for v0 users.']); }
+  if (has('proj')) pts.push(['g', '<b>Project and constraints up front.</b> localStorage only, no Firebase. Nothing to rediscover.']);
+  else { dd.turns += 1; dd.clarity -= 5; pts.push(['b', '<b>No project line.</b> It spent a turn asking whether you use Firebase or localStorage.']); }
+  if (has('task')) pts.push(['g', '<b>Done-when included.</b> Picker on every row, color survives reload, old habits default to slate. It built exactly that.']);
+  else { dd.readiness -= 6; pts.push(['b', '<b>No acceptance criteria.</b> The picker landed on a settings page and old habits show no color.']); }
+  if (has('data')) pts.push(['g', '<b>Data shape included.</b> The new field fits the existing Habit type.']);
+  else { dd.health -= 3; pts.push(['b', '<b>No data shape.</b> It invented <code>tags: string[]</code> instead of a single color.']); }
+  if (has('guard')) {
+    pts.push(['g', `<b>Guardrails included.</b> No secrets in client code.${S.flags.keyLeaked ? ' It also moved the leaked quotes key into env. Rotate the old one.' : ''}`]);
+    if (S.flags.keyLeaked) { S.flags.keyLeaked = false; dd.health += 6; }
+  } else pts.push(['n', '<b>No guardrails line.</b> It left quotes.ts alone this time. That was luck, not process.']);
+  if (!has('files')) { dd.turns += 1; pts.push(['n', '<b>No file list.</b> It asked where things live: one extra turn.']); }
+  if (has('firebase')) { dd.health -= 8; S.flags.firebase = true; pts.push(['b', '<b>You handed it the abandoned Firebase plan.</b> A fresh thread trusts its spec completely, so it started the migration.']); }
+  if (has('wish')) { dd.health -= 4; pts.push(['b', '<b>The wishlist leaked into scope.</b> There is now a <code>Leaderboard.tsx</code> nobody asked for.']); }
+  if (has('vent')) pts.push(['n', '<b>Venting</b> cost tokens and taught it nothing.']);
+  if (keepN || shoutN) pts.push(['n', `You spent ${keepN + shoutN} turn${keepN + shoutN === 1 ? '' : 's'} fighting the old thread before resetting.`]);
+  S.flags.colors = true;
+  setPreview(curApp());
+  showPane('preview');
+  await pause(800);
+  const out = apply(dd);
+  S.skills[4] = clamp(Math.round(40 * rotHit() / 4 - 10 * falseHit() + 60 * r.q - 10 * (keepN + shoutN) - (has('firebase') ? 10 : 0) - (has('wish') ? 5 : 0)), 0, 100);
+  logEv(`Color tags built in thread #${S.thread}`);
+  const clean = r.q >= 0.8 && !has('firebase') && !has('wish');
+  await vibe({ verdict: clean && !(keepN + shoutN) ? 'good' : r.q >= 0.5 ? 'mixed' : 'bad',
+    title: clean ? 'Fresh thread, clean feature' : r.q >= 0.5 ? 'The reset helped. The handoff leaked.' : 'New thread, same confusion',
+    out, points: pts,
+    rule: 'A handoff spec is project and stack, data shape, guardrails, regressions to protect, the task with its done-when, and the files in play. Leave out transcripts, abandoned plans, wishlists and venting.' });
+}
+
+/* ================= Sprint 5: Ship or Refactor ================= */
+const S5B = [
+  { id: 'scope', type: 'Scope', title: 'One feature', text: 'Scope: CSV export only. The weekly summary card is a separate request.', tok: 18 },
+  { id: 'cleanup', type: 'Process', title: 'Tidy as you go', text: "While you're in there, clean up anything that bugs you.", tok: 12 },
+  { id: 'accept', type: 'Goal', title: 'Acceptance criteria', text: 'Done when: header row habit,date; one row per completion; ISO dates; file named streakly-YYYY-MM-DD.csv; names with commas or quotes escaped.', tok: 40 },
+  { id: 'lib', type: 'Constraint', title: 'Best tool for the job', text: 'Use the most popular CSV library.', tok: 8 },
+  { id: 'deps', type: 'Constraint', title: 'Footprint limits', text: 'No new dependencies. Touch only src/export.ts and src/Toolbar.tsx.', tok: 18 },
+  { id: 'all', type: 'Scope', title: 'Batch it', text: 'Do the CSV export, the weekly summary, tests and a refactor in one pass.', tok: 16 },
+  { id: 'plan', type: 'Output', title: 'Plan, then diff', text: "Give a three-line plan, then the diff. Don't refactor unrelated code.", tok: 18 }
+];
+function evalS5Prompt(sel) {
+  const h = id => sel.has(id), pts = [];
+  let sk = 0;
+  if (h('scope')) { sk += 10; pts.push(['g', '<b>One feature per request.</b> The weekly card waits for its own turn.']); } else pts.push(['b', '<b>No scope line.</b> Nothing stops it from starting the weekly card “while it’s there”.']);
+  if (h('accept')) { sk += 10; pts.push(['g', '<b>Acceptance criteria</b> spell out escaping and the filename: exactly the details AI skips when nobody asks.']); } else pts.push(['b', '<b>No acceptance criteria.</b> Edge cases like commas in names are now down to luck.']);
+  if (h('deps')) { sk += 10; pts.push(['g', '<b>Footprint limits.</b> No new dependencies, two files. Small diff, easy review.']); } else pts.push(['b', '<b>No footprint limits.</b> Nothing stops a new dependency or edits across the codebase.']);
+  if (h('plan')) { sk += 10; pts.push(['g', '<b>Plan first, no unrelated refactors.</b> You can redirect it before it writes code.']); } else pts.push(['b', '<b>No process rule.</b> It is free to “improve” whatever it touches.']);
+  if (h('cleanup')) { sk -= 10; pts.push(['b', '<b>“Clean up anything that bugs you”</b> is an open invitation to rewrite your app the night before launch.']); }
+  if (h('lib')) { sk -= 10; pts.push(['b', '<b>“The most popular CSV library”</b> turns a six-line function into a dependency.']); }
+  if (h('all')) { sk -= 15; pts.push(['b', '<b>Four jobs in one pass</b> means one giant diff that nobody can review properly.']); }
+  if (h('scope') && h('all')) pts.push(['n', 'You asked for one feature and for everything at once. The AI resolved the contradiction in favor of more.']);
+  return { sk: clamp(sk, 0, 40), pts };
+}
+const HK = {
+  H1: { file: 'src/export.ts', meta: 'new file', desc: 'CSV builder and a download helper.' },
+  H2: { file: 'src/Toolbar.tsx', meta: '+3', desc: 'Export button in the toolbar, disabled when there is nothing to export.' },
+  H3: { file: 'package.json', meta: '+2', desc: 'Added papaparse for robust CSV handling.' },
+  H4: { file: 'src/store.ts', meta: 'new file · +84 · touches 3 components', desc: 'Moved state into a Zustand store while I was in there. Much cleaner!' },
+  H5: { file: 'src/streak.ts', meta: '+ 8 more files', desc: 'Renamed computeStreak to calcStreakV2 for consistency.' },
+  H6: { file: 'src/storage.ts', meta: '−6 +1', desc: 'Removed some redundant defaults in loadHabits().' },
+  H7: { file: 'src/WeeklySummary.tsx', meta: 'new file', desc: 'Got a head start on the weekly summary card too.' }
+};
+const BAD5 = {
+  H3: { cost: 5, flag: 'papa', acc: '<b>papaparse merged.</b> A dependency and its types for a job six lines can do. Every dependency is code you now maintain.', rej: '<b>papaparse rejected.</b> No new dependency for a six-line job.' },
+  H4: { cost: 12, flag: 'zustand', acc: '<b>Zustand migration merged.</b> 84 new lines and three rewritten components the night before launch. None of it was requested.', rej: '<b>Zustand migration rejected.</b> “While I was in there” is how scope creeps into a release.' },
+  H5: { cost: 8, flag: 'renamed', acc: '<b>Rename merged.</b> Nine files changed for a name nobody asked for, and every open branch now conflicts.', rej: '<b>Rename rejected.</b> Even with a tight prompt, AIs slip in “consistency” edits. Good catch.' },
+  H6: { cost: 12, flag: 'normRemoved', acc: '<b>“Redundant defaults” merged.</b> Those defaults were the Sprint 3 crash fix. v0 users get the white screen again.', rej: '<b>Regression rejected.</b> Removing those defaults would have brought back the Sprint 3 crash. That is context rot showing up in a diff.' },
+  H7: { cost: 6, flag: 'halfWeekly', acc: '<b>Half-built weekly card merged.</b> It calls a <code>weeklyStats()</code> that does not exist yet. The build is red.', rej: '<b>Half-built card rejected.</b> Unfinished work stays out of main.' }
+};
+function s5Hunks(sel, rot) {
+  const h = id => sel.has(id);
+  const clean = h('accept') && !h('all');
+  const L = [{ id: 'H1', good: 1, buggy: !clean, rows: tpl(clean ? 'tpl-h1c' : 'tpl-h1b') }, { id: 'H2', good: 1, rows: tpl('tpl-h2') }];
+  if (h('lib') || !h('deps')) L.push({ id: 'H3', rows: tpl('tpl-h3') });
+  if (h('cleanup') || !h('plan')) L.push({ id: 'H4', rows: tpl('tpl-h4') });
+  L.push({ id: 'H5', rows: tpl('tpl-h5') });
+  if (rot || h('all')) L.push({ id: 'H6', rows: tpl('tpl-h6') });
+  if (h('all')) L.push({ id: 'H7', rows: tpl('tpl-h7') });
+  return L;
+}
+const hunkHtml = hk => `<div class="hk" data-h="${hk.id}"><div class="hk-h"><b>${esc(HK[hk.id].file)}</b><span>${esc(HK[hk.id].meta)}</span></div><div class="hk-d"><em>AI:</em> ${esc(HK[hk.id].desc)}</div>${renderLines(hk.rows)}<div class="seg" role="group" aria-label="Decision for ${esc(HK[hk.id].file)}"><button class="acc" data-d="acc" aria-pressed="false">Accept</button><button class="rej" data-d="rej" aria-pressed="false">Reject</button><button class="fix" data-d="fix" aria-pressed="false">Request fix</button></div></div>`;
+const OFFERS = [
+  { id: 'next', ask: "Before launch, want me to migrate Streakly to Next.js 15 with server components? It's more scalable.", yes: 'Yes, migrate', no: 'No, ship what we have', good: 'no',
+    yesD: { health: -15, clarity: -10, turns: 2 }, yesT: 'It touched 41 files and the build is red the night before launch. A framework migration is a project, not a favor.',
+    noD: { readiness: 2 }, noT: 'Right call. “More scalable” for a localStorage app is a solution looking for a problem.' },
+  { id: 'test', ask: 'Want a unit test for CSV escaping (commas, quotes, newlines)? About 20 lines.', yes: 'Add the test', no: 'Skip it, no time', good: 'yes',
+    yesD: { health: 5, readiness: 2, clarity: -4, turns: 1 }, yesT: 'Small, targeted and aimed at the riskiest line of the feature. This is the kind of extra you say yes to.',
+    noD: { health: -3 }, noT: 'The riskiest line of the feature ships untested. AI-written code needs tests more than hand-written code, not less.' },
+  { id: 'lint', ask: 'FYI: lint was noisy, so I set <code>no-unused-vars</code> and <code>@typescript-eslint/no-explicit-any</code> to <code>off</code>.', yes: 'Revert that', no: 'Fine, keep it', good: 'yes',
+    yesD: { health: 2, readiness: 2 }, yesT: 'Linters are the cheapest reviewer you have. Fix the warnings, or silence one line with a reason. Never the rule.',
+    noD: { health: -7 }, noT: 'You just turned off the smoke detector because it was loud. Unused code and <code>any</code> will pile up silently.' }
+];
+function gateTasks() {
+  const F = S.flags;
+  return [
+    F.normRemoved && { id: 'norm', fix: 1, t: 'Restore the legacy defaults in loadHabits()', d: 'v0 users are crashing again.', r: 3, h: 10, cl: -6, clear: 'normRemoved', prompt: 'Restore the legacy defaults in loadHabits() (completions ?? [], color ?? "slate") and keep the v0 test passing.', reply: 'Restored both defaults. The v0 fixture test passes again.', vibe: 'You named the exact regression and the test that guards it. Small and verifiable.' },
+    F.noSave && { id: 'save', fix: 1, t: 'Restore saveHabits() in toggleHabit', d: 'Ticks have vanished on reload since Sprint 2.', r: 4, h: 8, cl: -6, clear: 'noSave', prompt: 'toggleHabit stopped calling saveHabits(next) in Sprint 2. Restore it and add a test that a tick survives a reload.', reply: 'Restored the call and added a <code>persists ticks across reload</code> test.', vibe: 'A regression fixed with a test that guards it stays fixed.' },
+    F.keyLeaked && { id: 'key', fix: 1, t: 'Move the quotes key behind a server proxy', d: 'It ships in the public bundle.', r: 3, h: 10, cl: -6, clear: 'keyLeaked', prompt: "Move the quotes API key out of client code into a small /api/quote proxy that reads it from env. I'm rotating the old key.", reply: 'Added <code>/api/quote</code>, which reads <code>QUOTES_KEY</code> from env. The client calls the proxy and the key is gone from source.', vibe: 'Moving it is half the job. It lives on in git history, so rotating it was the right call.' },
+    F.csvBug && { id: 'csv', fix: 1, t: 'Escape commas and quotes in the CSV', d: '“Stretch, then plank” splits into three columns.', r: 4, h: 8, cl: -6, clear: 'csvBug', prompt: 'CSV export breaks on names with commas. Quote fields containing commas, quotes or newlines and double any inner quotes. Add a test with "Stretch, then plank".', reply: 'Added a <code>cell()</code> escaper and the test.', vibe: 'A concrete failing example in the prompt makes the fix and the test obvious.' },
+    F.halfWeekly && { id: 'half', fix: 1, t: 'Remove the half-built weekly card', d: 'It calls a weeklyStats() that does not exist.', r: 2, h: 6, cl: -5, clear: 'halfWeekly', prompt: 'Remove WeeklySummary.tsx from this branch. The weekly card gets its own request.', reply: 'Removed. The build is green.', vibe: 'Back out unfinished work, then build it properly in its own request.' },
+    F.noEdge && { id: 'blank', fix: 1, t: 'Reject blank habit names', d: 'Blank rows have been saving since v0.', r: 3, h: 5, cl: -5, clear: 'noEdge', prompt: 'Reject blank or whitespace-only habit names: disable Add and show an inline hint. Add a test.', reply: 'Input is trimmed, Add is disabled when empty, and the test is in.', vibe: 'The edge case from Sprint 1, finally handled. It was cheaper back then.' },
+    F.lintOff && { id: 'lint', fix: 1, t: 'Turn the lint rules back on', d: 'no-unused-vars and no-explicit-any are off.', r: 3, h: 6, cl: -5, clear: 'lintOff', prompt: 'Turn no-unused-vars and @typescript-eslint/no-explicit-any back on and fix what they flag. No other changes.', reply: 'Rules restored. Fixed six warnings: four unused imports and two <code>any</code> types.', vibe: 'Fix the warnings, keep the rules.' },
+    F.zustand && { id: 'zus', fix: 1, t: 'Revert the Zustand migration', d: 'An unrequested rewrite of state management.', r: 2, h: 8, cl: -6, clear: 'zustand', prompt: 'Revert the Zustand migration. We stay on useState for v1.', reply: 'Reverted <code>store.ts</code> and the three components. 96 lines removed.', vibe: 'Reverting is a valid move. Sunk cost is not a reason to ship a rewrite.' },
+    F.renamed && { id: 'ren', fix: 1, t: 'Revert the calcStreakV2 rename', d: 'Nine files changed for nothing.', r: 2, h: 5, cl: -5, clear: 'renamed', prompt: 'Revert the computeStreak to calcStreakV2 rename across all files.', reply: 'Reverted in all nine files.', vibe: 'Names are shared context. Keep them stable.' },
+    F.papa && { id: 'papa', fix: 1, t: 'Remove papaparse', d: 'A dependency for a six-line job.', r: 2, h: 4, cl: -5, clear: 'papa', prompt: 'Remove papaparse and @types/papaparse. Our escaper covers it.', reply: 'Removed both packages. The lockfile shrank by 1,204 lines.', vibe: 'Fewer dependencies, fewer surprises.' },
+    F.firebase && { id: 'fb', fix: 1, t: 'Remove the Firebase stubs', d: 'Resurrected from an abandoned plan.', r: 2, h: 6, cl: -5, clear: 'firebase', prompt: 'Remove the Firebase imports and stubs. localStorage only.', reply: 'Removed <code>firebase.ts</code> and both imports.', vibe: 'Dead plans left in code confuse the next thread too.' },
+    !F.weekly && { id: 'weekly', t: 'Weekly summary card', d: 'Its own request: last 7 days, completion rate per habit.', r: 10, cl: -10, set: 'weekly', prompt: 'Weekly summary card: last 7 days, completion rate per habit, read-only, no new deps. Done when it renders under the list and handles habits younger than 7 days.', reply: 'Plan: a pure <code>weeklyStats(habits)</code> in <code>stats.ts</code>, a <code>WeeklySummary</code> card, and one test for habits younger than a week. 41-line diff.', vibe: 'One feature, one request, a clear done-when. It landed in a single pass.' },
+    { id: 'empty', t: 'Empty state for new users', d: '“No habits yet. Add one above.”', r: 4, cl: -6, prompt: 'When there are no habits, show "No habits yet. Add one above." Nothing else.', reply: 'A four-line conditional in <code>App.tsx</code>.', vibe: 'Tiny, specific, easy to verify.' },
+    { id: 'wrap', t: 'Fix toolbar overflow on small phones', d: 'The Export button spills off-screen below 360px.', r: 4, cl: -6, prompt: 'The toolbar overflows below 360px. Let the Export button wrap onto its own line. CSS only.', reply: 'One <code>flex-wrap</code> rule and a gap. No markup changes.', vibe: '“CSS only” kept it from rewriting the component.' },
+    { id: 'aria', t: 'Label the color swatches', d: 'Screen readers announce six unnamed radios.', r: 4, cl: -6, prompt: 'Add an aria-label to each color swatch, like "Color: amber". No visual changes.', reply: 'Labels added from the color names.', vibe: 'Mechanical and easy to verify: a perfect AI-sized task.' },
+    { id: 'readme', t: 'README: run, build, env vars', d: 'What a new dev needs on day one.', r: 3, cl: -5, prompt: 'Write a README: install, dev, build, and the VITE_QUOTES_KEY env var. Under 30 lines.', reply: '<code>README.md</code>, 22 lines, plus a <code>.env.example</code>.', vibe: 'A length limit stops it from writing a novel about a four-file app.' }
+  ].filter(Boolean);
+}
+function gateHtml(done) {
+  const ok1 = S.readiness >= 100, ok2 = S.health > 60, ok3 = S.clarity >= 35;
+  const ts = gateTasks().filter(t => !done.has(t.id));
+  return `<div class="dh">Release gate<span>launch 9:00</span></div>
+    <div class="gate"><div class="gr ${ok1 ? 'ok' : 'no'}"><span>Ship readiness</span><b>${S.readiness}% of 100%</b></div><div class="gr ${ok2 ? 'ok' : 'no'}"><span>Code health</span><b>${S.health}%, needs over 60%</b></div><div class="gr ${ok3 ? 'ok' : 'warn'}"><span>Context clarity</span><b>${S.clarity}%${ok3 ? '' : ', stale'}</b></div></div>
+    <p class="dsub">One small task per request. Each costs a turn and some context.${ok3 ? '' : ' Context is low, so the next task will probably regress something. Consider a fresh thread first.'}</p>
+    <div class="tasks">${ts.map(t => `<button class="task${t.fix ? ' fixit' : ''}" data-task="${t.id}"><span class="tt">${esc(t.t)}</span><span class="td">${esc(t.d)}</span><span class="tr">+${t.r}% ship${t.h ? ` · +${t.h}% health` : ''} · 1 turn</span></button>`).join('') || '<p class="dsub">Nothing left on the list.</p>'}</div>`;
+}
+async function sprint5() {
+  await intro(5, 'Ship or Refactor', 'tight iteration under a deadline',
+    `<p>Launch is tomorrow at 9:00. Maya needs two things: <b>CSV export</b> and a <b>weekly summary card</b>.</p>
+     <p>Write a tight prompt, review the AI's hunks, handle its “helpful” offers, then clear the release gate: <b>100% ship readiness</b> with <b>code health above 60%</b>.</p>`);
+  newSprint(5, 'release/v1');
+  S.s5 = { prompt: 0, hunks: 0, offers: 0, reg: 0 };
+  setPreview(curApp());
+  addMsg('pm', 'Launch is 9:00 tomorrow. I need CSV export and the weekly summary card. Everything else can wait for v1.1.');
+  const sel = await promptBuilder(S5B, 'step 1 of 4');
+  const rot = S.clarity < 35;
+  const pe = evalS5Prompt(sel);
+  if (rot) pe.pts.push(['b', `<b>Context was ${S.clarity}% when you sent this.</b> A stale thread forgets earlier fixes. A fresh thread first would have been cheaper.`]);
+  await ai(sel.has('plan') ? 'Plan: 1) <code>toCSV</code> and <code>downloadCSV</code> in <code>export.ts</code>. 2) An Export button in the toolbar. 3) Nothing else. Diff is in the code pane.' : 'On it! Here is everything, plus a few improvements while I was in there. Diff is in the code pane.', 1000);
+  let out = apply({ turns: 1, clarity: -8 });
+  S.s5.prompt = pe.sk;
+  logEv('Sprint 5 prompt sent');
+  await vibe({ verdict: pe.sk >= 35 && !rot ? 'good' : pe.sk >= 20 ? 'mixed' : 'bad',
+    title: pe.sk >= 35 ? 'A prompt you can review against' : pe.sk >= 20 ? 'Decent prompt, a few open doors' : 'You left every door open',
+    out, points: pe.pts, btn: 'Review the diff',
+    rule: 'One feature per request, with acceptance criteria, footprint limits and “plan first, no unrelated refactors”.' });
+
+  const hunks = s5Hunks(sel, rot);
+  const dec = {};
+  setCode(`<b>release/v1</b> · ${hunks.length} hunks`, `<div class="hunks">${hunks.map(hunkHtml).join('')}</div>`, `<span class="fmeta" id="hmeta">0/${hunks.length} decided</span><button class="btn primary" id="subRev" disabled>Submit review</button>`);
+  addMsg('sys', 'Review each hunk in the code pane: accept it, reject it, or request a fix.');
+  const cb = $('#codeBody');
+  const onDec = ev => {
+    const b = ev.target.closest('.seg button'); if (!b) return;
+    const hk = b.closest('.hk');
+    dec[hk.dataset.h] = b.dataset.d;
+    $$('.seg button', hk).forEach(x => x.setAttribute('aria-pressed', x === b));
+    SFX.play(b.dataset.d === 'acc' ? 'on' : b.dataset.d === 'rej' ? 'off' : 'click');
+    const n = Object.keys(dec).length;
+    $('#hmeta').textContent = `${n}/${hunks.length} decided`;
+    $('#subRev').disabled = n < hunks.length;
+  };
+  cb.addEventListener('click', onDec);
+  showPane('code');
+  try { await click($('#codeFoot'), '#subRev'); } finally { cb.removeEventListener('click', onDec); }
+  $('#codeFoot').innerHTML = '';
+  const dd = { readiness: 0, health: 0, clarity: 0, turns: 0 };
+  const pts = [];
+  let right = 0;
+  for (const hk of hunks) {
+    const c = dec[hk.id], el = $(`.hk[data-h="${hk.id}"]`, cb);
+    let ok = false, txt = '';
+    if (hk.id === 'H1') {
+      if (!hk.buggy) {
+        if (c === 'acc') { ok = true; dd.readiness += 10; txt = '<b>Export accepted.</b> It escapes commas, quotes and newlines because your acceptance criteria said so.'; }
+        else if (c === 'fix') { ok = true; dd.readiness += 10; dd.turns += 1; txt = '<b>Fix requested on working code.</b> It came back unchanged. One wasted turn.'; }
+        else txt = '<b>Export rejected.</b> That was the feature. There is nothing to ship now.';
+      } else {
+        if (c === 'fix') { ok = true; dd.readiness += 10; dd.turns += 1; dd.clarity -= 4; txt = '<b>Fix requested on the export.</b> Rows were joined with raw commas, so “Stretch, then plank” split into three columns. Requesting changes on the hunk you need beats merging it broken or throwing it away.'; }
+        else if (c === 'acc') { dd.readiness += 6; dd.health -= 8; S.flags.csvBug = true; txt = '<b>Buggy export merged.</b> Rows are joined with raw commas, so “Stretch, then plank” becomes three columns. Your prompt never asked for escaping, so it never escaped.'; }
+        else txt = '<b>Export rejected outright.</b> It was 90% right. Request changes instead of throwing away the feature.';
+      }
+    } else if (hk.id === 'H2') {
+      if (c === 'acc') { ok = true; dd.readiness += 5; txt = '<b>Button accepted.</b> Disabled when there is nothing to export.'; }
+      else if (c === 'fix') { ok = true; dd.readiness += 5; dd.turns += 1; txt = '<b>Fix requested on a fine hunk.</b> Unchanged, one turn spent.'; }
+      else txt = '<b>Button rejected.</b> The export exists, but nothing in the UI reaches it.';
+    } else {
+      const b = BAD5[hk.id];
+      if (c === 'rej') { ok = true; txt = b.rej; }
+      else if (c === 'acc') { dd.health -= b.cost; S.flags[b.flag] = true; txt = b.acc; }
+      else { dd.health -= Math.ceil(b.cost / 2); dd.turns += 1; S.flags[b.flag] = true; txt = `<b>Fix requested on a change you never wanted.</b> Polishing it still merges it. ${b.acc.replace(/<b>[^<]*<\/b>\s*/, '')}`; }
+    }
+    if (ok) right++;
+    el.classList.add(ok ? 'right' : 'wrong');
+    $$('.seg button', el).forEach(x => { x.disabled = true; });
+    el.insertAdjacentHTML('beforeend', `<div class="verdict">${txt}</div>`);
+    pts.push([ok ? 'g' : 'b', txt]);
+  }
+  S.flags.exported = dec.H1 !== 'rej' && dec.H2 !== 'rej';
+  if (S.flags.exported) {
+    cb.insertAdjacentHTML('beforeend', renderLines([{ k: '#', t: `streakly-${ISO}.csv`, note: S.flags.csvBug ? 'broken rows' : 'valid' }, P('habit,date'), P(`Read 10 pages,${ISO}`), { k: ' ', t: S.flags.csvBug ? `Stretch, then plank,${ISO}` : `"Stretch, then plank",${ISO}`, plain: 1, nn: 1, cls: S.flags.csvBug ? 'hot' : '' }, P(`Walk 20 minutes,${PREV}`)]));
+  }
+  S.s5.hunks = Math.round(40 * right / hunks.length);
+  SFX.play('merge');
+  setPreview(curApp({ toast: S.flags.exported ? `streakly-${ISO}.csv downloaded <span>${S.flags.csvBug ? 'some rows have 3 columns' : '38 rows'}</span>` : '' }));
+  showPane('preview');
+  await pause(900);
+  out = apply(dd);
+  logEv(`Hunk review: ${right} of ${hunks.length} calls right`);
+  await vibe({ verdict: right === hunks.length ? 'good' : right >= hunks.length - 1 ? 'mixed' : 'bad',
+    title: right === hunks.length ? 'Kept the feature, cut the freeloaders' : `${right} of ${hunks.length} hunks handled right`,
+    out, points: pts,
+    rule: 'Accept what you asked for, request changes on what is almost right, and reject renames, migrations and dependencies nobody requested.' });
+
+  showPane('chat');
+  let offerRight = 0;
+  for (const o of OFFERS) {
+    const m = await ai(`${o.ask}<div class="offer"><button class="btn sm" data-o="yes">${o.yes}</button><button class="btn sm" data-o="no">${o.no}</button></div>`, 900);
+    const b = await click(m, '[data-o]');
+    $$('[data-o]', m).forEach(x => { x.disabled = true; });
+    const ch = b.dataset.o, ok = ch === o.good;
+    addMsg('you', esc(ch === 'yes' ? o.yes : o.no));
+    const o2 = apply(ch === 'yes' ? o.yesD : o.noD);
+    if (o.id === 'lint' && ch === 'no') S.flags.lintOff = true;
+    if (ok) offerRight++;
+    miniVibe(ok ? 'good' : 'bad', ch === 'yes' ? o.yesT : o.noT, o2);
+    logEv(`AI offer “${o.id}”: ${ok ? 'handled well' : 'took the bait'}`);
+    if (S.health <= 0) throw MELT;
+  }
+  S.s5.offers = Math.round(20 * offerRight / OFFERS.length);
+
+  const e = epoch;
+  const done = new Set();
+  addMsg('pm', "Where are we? Here's the release gate. Ship when it's green.");
+  const gd = dock('');
+  const render = () => {
+    gd.innerHTML = gateHtml(done);
+    chatFoot(`<button class="btn" id="asis">Ship as-is</button><button class="btn primary" id="shipit" ${S.readiness >= 100 && S.health > 60 ? '' : 'disabled'}>Ship it</button>`);
+  };
+  gateRefresh = render;
+  render();
+  scrollChat(gd);
+  try {
+    while (true) {
+      const b = await click($('#pane-chat'), '[data-task],#asis,#shipit');
+      if (b.id === 'shipit' || b.id === 'asis') break;
+      const t = gateTasks().find(x => x.id === b.dataset.task);
+      if (!t) continue;
+      done.add(t.id);
+      const stale = S.clarity < 35;
+      addMsg('you', esc(t.prompt));
+      await ai(t.reply + (stale ? ' I also tidied up <code>storage.ts</code> while I was there.' : ''), 800);
+      guard(e);
+      if (t.clear) S.flags[t.clear] = false;
+      if (t.set) S.flags[t.set] = true;
+      if (stale) { S.flags.normRemoved = true; done.delete('norm'); S.s5.reg++; }
+      const o3 = apply({ readiness: t.r, health: (t.h || 0) - (stale ? 10 : 0), clarity: t.cl, turns: 1 });
+      miniVibe(stale ? 'bad' : 'good', stale ? `${t.vibe} But the thread was stale, and its “tidy up” dropped the legacy defaults in loadHabits() again. Reset the thread before the next task.` : t.vibe, o3);
+      logEv(`${stale ? 'Stale thread: ' : ''}${t.t}`);
+      setPreview(curApp());
+      if (S.health <= 0) throw MELT;
+      LOG().appendChild(gd); render(); scrollChat(gd);
+    }
+  } finally { gateRefresh = null; }
+  gd.classList.add('done'); chatFoot('');
+  const ok = S.readiness >= 100 && S.health > 60;
+  S.ending = ok ? 'ship' : S.health <= 60 ? 'rollback' : 'issues';
+  S.skills[5] = clamp(S.s5.prompt + S.s5.hunks + S.s5.offers - 10 * S.s5.reg - (ok ? 0 : 10), 0, 100);
+  addMsg('you', ok ? 'Shipping it.' : 'Shipping as-is.');
+}
+
+/* ================= ending ================= */
+const RANKS = [
+  { n: 'Copy-Paste Gambler', d: 'You pulled the lever and merged whatever came out. Sometimes it paid.' },
+  { n: 'Prompt Tinkerer', d: 'Good instincts, uneven follow-through. On a bad night the AI still drives.' },
+  { n: 'Context Architect', d: 'You scope, review and reset on purpose. The AI works for you.' },
+  { n: 'Staff Vibe Engineer', d: 'Tight prompts, sharp reviews, clean handoffs, small batches. Ship it.' }
+];
+const LESSONS = [
+  { t: 'Scope before you vibe', r: ['State the goal as behavior a user can check: “add a habit, tick it off, see today’s list”.', 'Pin the stack and the limits: framework, storage, “no new dependencies without asking”.', 'List edge cases up front: blank input, duplicates, corrupted or legacy data.', 'Set the output format: file tree first, whole files, only a few of them.', 'Fence the scope: say what is out of this version.', 'Skip adjectives (“make it awesome”) and personas (“10x engineer”). Specs beat vibes.'] },
+  { t: 'Review diffs like a stranger wrote them', r: ['Check every unfamiliar import against the real docs. Plausible names get invented.', 'Secrets never go in client code. Use env vars behind a server proxy, and rotate anything that leaked.', 'Read the red lines. “Small cleanup” is where working logic disappears.', 'Unfamiliar is not wrong: verify before you reject (Intl, AbortSignal.timeout and toSorted are all real).'] },
+  { t: 'Debug with signal', r: ['Send the exact error and stack trace, repro steps, the relevant file and a sample of the real data.', 'Leave out untested theories, screenshots of blank screens and whole folders.', 'If the fix is a null check, ask why the value was null.'] },
+  { t: 'Reset before the thread rots', r: ['Symptoms: wrong project name, resurrected decisions, returning bugs, fixes “simplified” away.', 'Do not argue or shout in a rotten thread. Start a fresh one.', 'Handoff spec: project and stack, data shape, guardrails, regressions to protect, the task with its done-when, files in play.', 'Leave out transcripts, abandoned plans, wishlists and venting.'] },
+  { t: 'Ship in small batches', r: ['One feature per request, with acceptance criteria and footprint limits.', 'Ask for a plan first and forbid unrelated refactors.', 'Request changes on the hunk you need. Reject renames, migrations and dependencies you did not ask for.', 'Say yes to small, useful extras like targeted tests. Never let it silence the linter.', 'Check context before each small task, and reset when it drops.'] }
+];
+function scoreRun() {
+  const sk = [1, 2, 3, 4, 5].map(i => S.skills[i] ?? 0);
+  const avg = sk.reduce((a, b) => a + b, 0) / 5;
+  let sc = 0.5 * avg + 0.25 * S.health + 0.25 * S.readiness - Math.max(0, S.turns - BUDGET) * 1.5;
+  if (S.ending !== 'ship') sc = Math.min(sc, 64);
+  if (S.ending === 'melt') sc = Math.min(sc, 40);
+  sc = Math.round(clamp(sc, 0, 100));
+  return { sc, ri: sc >= 85 ? 3 : sc >= 65 ? 2 : sc >= 45 ? 1 : 0 };
+}
+function cheatText(res) {
+  const L = ['# Prompt to Prod: vibe coding cheat sheet', '', `Rank: ${RANKS[res.ri].n} (score ${res.sc}/100), ${ISO}`, `Final meters: ship ${S.readiness}%, health ${S.health}%, context ${S.clarity}%, ${S.turns} turns`, ''];
+  LESSONS.forEach((l, i) => {
+    const s = S.skills[i + 1];
+    L.push(`## ${i + 1}. ${l.t} (${s == null ? 'not reached' : s >= 70 ? `solid, ${s}/100` : `review this one, ${s}/100`})`);
+    l.r.forEach(x => L.push(`- ${x}`));
+    L.push('');
+  });
+  return L.join('\n');
+}
+function endScreen() {
+  const res = scoreRun(), text = cheatText(res);
+  const head = {
+    ship: ['Shipped', 'streakly.app went live at 9:00 with everything on Maya’s list.'],
+    issues: ['Shipped with gaps', `Launched at ${S.readiness}% readiness. Half the checklist slipped to v1.1.`],
+    rollback: ['Rolled back at 9:14', `Code health was ${S.health}% at launch. The first user report arrived fourteen minutes later.`],
+    melt: ['Spaghetti Meltdown', 'Code health hit 0%. Nobody can change anything without breaking two other things.']
+  }[S.ending || 'issues'];
+  const names = ['Scoping', 'Diff review', 'Debugging', 'Context resets', 'Small batches'];
+  const mc = modal(`<div class="vh"><span class="vl">${S.ending === 'melt' ? `Game over in sprint ${S.sprint}` : 'Launch day'}</span></div>
+    <h2>${head[0]}</h2><p>${head[1]}</p>
+    <div class="rank"><span class="rs">Vibe Coder Rank · ${res.sc}/100</span><span class="rn">${RANKS[res.ri].n}</span><p>${RANKS[res.ri].d}</p><div class="ladder">${RANKS.map((r, i) => `<span class="${i === res.ri ? 'on' : ''}">${r.n}</span>`).join('')}</div></div>
+    <div class="stats"><div><b>${S.readiness}%</b><span>Ship readiness</span></div><div><b>${S.health}%</b><span>Code health</span></div><div><b>${S.turns}</b><span>Turns used</span></div><div><b>${S.thread - 1}</b><span>Fresh threads</span></div></div>
+    <div class="skills">${names.map((n, i) => { const v = S.skills[i + 1]; const w = v ?? 0; return `<div class="skr"><span>${i + 1}. ${n}</span><div class="bar"><i style="width:${w}%;background:${w >= 70 ? 'var(--health)' : w >= 40 ? 'var(--warn)' : 'var(--bad)'}"></i></div><em>${v ?? '–'}</em></div>`; }).join('')}</div>
+    <h3>Your cheat sheet</h3>
+    <textarea class="cheat" id="cheat" readonly aria-label="Cheat sheet">${esc(text)}</textarea>
+    <div class="mrow"><button class="btn" data-copy>Copy</button><button class="btn" data-dl>Download .md</button>${S.ending === 'melt' ? `<button class="btn" data-retry>Retry sprint ${S.sprint}</button>` : ''}<button class="btn primary" data-again data-focus>Play again</button></div>`);
+  mc.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    SFX.play('click');
+    if (b.matches('[data-copy]')) {
+      const ta = $('#cheat', mc);
+      const okc = () => toast('Cheat sheet copied');
+      const fb = () => { ta.focus(); ta.select(); try { if (document.execCommand('copy')) { okc(); return; } } catch (err) {} toast('Selected. Press Ctrl+C or Cmd+C to copy.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(okc, fb); else fb();
+    } else if (b.matches('[data-dl]')) {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+        a.download = 'prompt-to-prod-cheat-sheet.md';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast('Downloading. If nothing happens in this viewer, use Copy.');
+      } catch (err) { toast('Downloads are blocked here. Use Copy instead.'); }
+    } else if (b.matches('[data-retry]')) retrySprint();
+    else if (b.matches('[data-again]')) restart();
+  });
+}
+async function finale() {
+  const o = { streaks: true, quote: true, colors: true, exp: !!S.flags.exported, weekly: !!S.flags.weekly, blank: !!S.flags.noEdge };
+  if (S.ending === 'ship') { SFX.play('win'); setPreview(shipView(o), 'streakly.app'); logEv('Shipped v1.0'); }
+  else if (S.ending === 'rollback') { SFX.play('bad'); setPreview(crashView('Rolled back: v1.0 → v0.9', `Error rate 14% within 10 minutes of launch.\nTop error: ${S.flags.normRemoved ? "Cannot read properties of undefined (reading 'length')" : 'TypeError in export.ts'}`, `Code health at launch: ${S.health}%`), 'streakly.app'); logEv('Launch rolled back'); }
+  else { SFX.play('warn'); setPreview(appView({ ...o, issues: [`Launched at ${S.readiness}% readiness`, ...issueList()] }), 'streakly.app'); logEv('Shipped with gaps'); }
+  setPill(5, 'Launch day');
+  showPane('preview');
+  await pause(1700);
+  endScreen();
+}
+function meltdown() {
+  S.ending = 'melt';
+  freshHook = null; gateRefresh = null;
+  closeModal(); chatFoot(''); $('#codeFoot').innerHTML = '';
+  SFX.play('melt');
+  setPreview(meltView(), 'localhost:5173 · build failed');
+  logEv('Code health hit 0%: Spaghetti Meltdown');
+  showPane('preview');
+  setTimeout(endScreen, RM ? 50 : 900);
+}
+
+/* ================= flow ================= */
+const SPR = [null, sprint1, sprint2, sprint3, sprint4, sprint5];
+async function run(from) {
+  const e = ++epoch;
+  try {
+    for (let n = from; n <= 5; n++) {
+      S.sprint = n; S.ending = null; SNAP = clone(S);
+      renderMeters();
+      await SPR[n]();
+      guard(e);
+    }
+    await finale();
+  } catch (err) {
+    if (err === ABORT) return;
+    if (err === MELT) { if (e === epoch) meltdown(); return; }
+    console.error(err);
+  }
+}
+function resetUI() {
+  closeModal();
+  LOG().innerHTML = ''; document.body.classList.remove('showold');
+  chatFoot(''); setCode('<b>workspace</b>', ''); setPreview(bootView());
+  freshHook = null; gateRefresh = null;
+  renderMeters(); showPane('chat');
+}
+function restart() { epoch++; S = fresh(); resetUI(); run(1); }
+function retrySprint() { if (!SNAP) return restart(); epoch++; S = clone(SNAP); resetUI(); run(S.sprint); }
+function posed() {
+  LOG().innerHTML = '';
+  addMsg('sys', 'Sprint 1 · main · thread #1', 'divider');
+  addMsg('pm', "Need Streakly v0 by Friday: add a habit, tick it off for today, see today's list.");
+  addMsg('ai', 'Ready when you are. What should I build?');
+  S.msgs = 0;
+  setCode('<b>prompt.md</b> · draft', renderLines(promptRows(new Set(['goal', 'stack']), S1B, 'prompt.md')));
+  setPreview(bootView());
+  renderMeters();
+}
+function title(snap) {
+  posed();
+  const can = snap && snap.sprint >= 1 && snap.sprint <= 5;
+  const mc = modal(`<svg class="logo" style="width:44px;height:44px" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#ebe7df"/><path d="M8.5 11l5.5 5-5.5 5" fill="none" stroke="#121418" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.5 22.5h7" stroke="#3fcf8e" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <h1>Prompt to Prod</h1>
+    <p class="lead">Five sprints with an AI pair programmer. Ship a real app without shipping slop.</p>
+    <div class="howto">
+      <div><i style="background:var(--ship)"></i><b>Ship readiness</b><span>Progress toward a working product. Launch needs 100%.</span></div>
+      <div><i style="background:var(--health)"></i><b>Code health</b><span>Drops with sloppy merges, hidden bugs and needless rewrites. At 0% the codebase melts down.</span></div>
+      <div><i style="background:var(--clar)"></i><b>Context clarity</b><span>How much of the thread the AI still holds. It falls with every prompt. <b>Fresh thread + summary</b> restores it for 1 turn.</span></div>
+    </div>
+    <p class="small">Every move gets a Vibe check explaining what worked and why. You have ${BUDGET} turns before overtime, when each extra turn costs 3% readiness.</p>
+    <div class="mrow">${can ? `<button class="btn" data-resume>Resume sprint ${snap.sprint}</button>` : ''}<button class="btn primary" data-start data-focus>Start sprint 1</button></div>
+    <div style="text-align:center;margin-top:8px"><button class="linkbtn" data-snd>Sound: ${SFX.muted ? 'off' : 'on'}</button></div>`);
+  mc.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.matches('[data-snd]')) { SFX.toggle(); renderMute(); b.textContent = `Sound: ${SFX.muted ? 'off' : 'on'}`; return; }
+    if (b.matches('[data-start]')) { SFX.unlock(); SFX.play('on'); S = fresh(); resetUI(); run(1); }
+    else if (b.matches('[data-resume]')) { SFX.unlock(); S = clone(snap); resetUI(); run(S.sprint); }
+  });
+}
+
+/* ================= wiring & boot ================= */
+$('#muteBtn').addEventListener('click', () => { SFX.toggle(); renderMute(); });
+$('#freshBtn').addEventListener('click', () => {
+  SFX.play('click');
+  if (freshHook) { if ($('#modal').hidden) freshHook(); return; }
+  genericFresh();
+});
+$$('#tabs button').forEach(b => b.addEventListener('click', () => { showPane(b.dataset.p); SFX.play('click'); }));
+try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ snap: SNAP })); } catch (err) {}
+const boot = data => { renderMute(); title(data && data.snap); };
+try {
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+} catch (err) { boot({}); }
+
+})();
+</script>
+</body>
+</html>
